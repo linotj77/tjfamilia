@@ -496,9 +496,10 @@ const A = {
     const u = navigator.userAgent;
     if (conexao) { conexao.terminate(); return; }
     if (NAT) { procurar(); return; }
+    // No Android, o aplicativo acha TVs que o Chrome não mostra
+    if (/Android/.test(u) && ESTUDO === 'app') { location.href = 'adoracaofamilia://tv#' + rota.id; toast('Abrindo a busca de TVs no aplicativo', 'Usar o Chrome', () => castOk ? buscarCast() : guiaTv()); return; }
     if (castOk) { buscarCast(); return; }
     if (castOk === null && !tentou) { tentou = true; toast('Preparando a transmissão. Toque de novo em 5 segundos.'); return; }
-    if (/Android/.test(u) && ESTUDO === 'app') { location.href = 'adoracaofamilia://tv#' + rota.id; toast('A lista de TVs abre no aplicativo', 'Outras formas', guiaTv); return; }
     if (/Android|iPhone|iPad/.test(u) || !window.PresentationRequest) { guiaTv(); return; }
     buscarTv();
   },

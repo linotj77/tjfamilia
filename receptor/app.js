@@ -1243,6 +1243,11 @@ var _a, _b, _c;
         procurar2();
         return;
       }
+      if (/Android/.test(u) && ESTUDO === "app") {
+        location.href = "adoracaofamilia://tv#" + rota.id;
+        toast2("Abrindo a busca de TVs no aplicativo", "Usar o Chrome", () => castOk ? buscarCast() : guiaTv2());
+        return;
+      }
       if (castOk) {
         buscarCast();
         return;
@@ -1250,11 +1255,6 @@ var _a, _b, _c;
       if (castOk === null && !tentou) {
         tentou = true;
         toast2("Preparando a transmissão. Toque de novo em 5 segundos.");
-        return;
-      }
-      if (/Android/.test(u) && ESTUDO === "app") {
-        location.href = "adoracaofamilia://tv#" + rota.id;
-        toast2("A lista de TVs abre no aplicativo", "Outras formas", guiaTv2);
         return;
       }
       if (/Android|iPhone|iPad/.test(u) || !window.PresentationRequest) {
