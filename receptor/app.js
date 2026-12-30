@@ -1265,6 +1265,10 @@ var _a, _b, _c;
     nonavegador() {
       abrirEstudo(rota.id, true);
     },
+    pelochrome() {
+      $("#dtvs").close();
+      abrirEstudo(rota.id, true);
+    },
     tvip() {
       const v = $("#ipt").value.trim();
       if (v) ligarNat2(v);

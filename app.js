@@ -507,6 +507,7 @@ const A = {
     toast('No aplicativo, toque em Guardar para confirmar');
   },
   nonavegador() { abrirEstudo(rota.id, true); },
+  pelochrome() { $('#dtvs').close(); abrirEstudo(rota.id, true); },
   tvip() { const v = $('#ipt').value.trim(); if (v) ligarNat(v); },
   tvesta(d) { ligarNat(d.v); },
   tvdenovo() { procurar(); },
