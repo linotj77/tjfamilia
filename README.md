@@ -15,7 +15,7 @@ No plano gratuito do GitHub, o Pages exige repositório público.
 
 ## Instalar
 
-- **Android:** abra o endereço no Chrome e toque em **Instalar no aparelho**.
+- **Android:** baixe [`baixar/adoracao-em-familia.apk`](baixar/adoracao-em-familia.apk), abra o arquivo e toque em **Instalar**.
 - **iPhone ou iPad:** abra no Safari, toque em **Compartilhar** e em **Adicionar à Tela de Início**.
 - **Computador:** no Chrome ou Edge, clique no ícone de instalar na barra de endereço.
 
@@ -33,6 +33,12 @@ Projetos, nomes, respostas, imagens e vídeos ficam só no aparelho. Nada é env
 | `dados.js`, `ideias.js`, `ideias2.js` | Tipos de etapa e ideias prontas |
 | `sw.js` | Uso sem internet. Aumente a versão em `CACHE` a cada mudança |
 | `manifest.webmanifest`, `icones/` | Instalação e ícones |
+| `android/` | Código do aplicativo Android e `montar.sh`, que gera o APK |
+| `baixar/` | APK pronto para instalar |
 | `fontes/` | Fredoka e Nunito Sans (licença SIL Open Font) |
 
 Para testar no computador: `python3 -m http.server` nesta pasta e abra `http://localhost:8000`.
+
+## Atualizar o APK
+
+Aumente `versionCode` e `versionName` em `android/AndroidManifest.xml` e rode `android/montar.sh` com a mesma chave de assinatura. A chave não fica neste repositório: sem ela, o Android não aceita atualizar por cima.

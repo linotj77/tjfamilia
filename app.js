@@ -11,13 +11,13 @@ const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d
 const dataBR = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s.split('-').reverse().join('/') : '';
 
 /* ---------- estado ---------- */
-const EU = uid();
+const EU = uid(), NAT = window.AppAndroid || null; // NAT: funções do aplicativo Android, quando existe
 let db = null, assets = null, local = false, carregou = false, famOk = false;
 const projetos = new Map(); const sujos = new Set();
 let familia = { nome: '', pessoas: [] }, aovivo = null;
 let resp = [], respDe = null, pararResp = null;
 let rota = { v: 'casa' }, passo = 0, abertas = new Set(), aba = 'branco', buscaMat = '', faixa = 'Todas', temaF = '', quantas = 24;
-let D = {}, G = {}, quemSou = ls.get('eu', ''), juntos = false, tv = false, relogio = null;
+let telaCheia = false, D = {}, G = {}, quemSou = ls.get('eu', ''), juntos = false, tv = false, relogio = null;
 let pronto; const conectado = new Promise(r => pronto = r);
 
 let tToast;
@@ -257,6 +257,7 @@ const transmitir = () => db?.doc('estado/aovivo').set({ id: rota.id, passo, em: 
 function mostrar() {
   const m = location.hash.match(/^#(montar|exibir)-([a-z0-9]+)$/), v = m ? m[1] : 'casa';
   if (rota.v !== v || rota.id !== m?.[2]) { pararCron(); if (v === 'exibir' && rota.id !== m[2]) { passo = 0; G = {}; } if (v === 'montar' && rota.id !== m[2]) abertas = new Set(); if (v !== 'exibir') { juntos = tv = false; $('#dtv').close?.(); } }
+  if (NAT) { NAT.telaLigada(v === 'exibir'); if (v !== 'exibir' && telaCheia) { telaCheia = false; NAT.telaCheia(false); } }
   const mudou = rota.v !== v; if (mudou && v === 'exibir') $('#toast').hidden = true; rota = { v, id: m?.[2] };
   for (const x of ['casa', 'montar', 'exibir']) $('#' + x).hidden = x !== v;
   if (v === 'montar') montar(); if (v === 'exibir') exibir();
@@ -275,7 +276,8 @@ async function pacote(ps, tudo) {
   for (const p of ps) for (const s of p.s) for (const m of s.midia || []) { const b = await assets?.ler(m.id); if (b && !midia[m.id]) midia[m.id] = await paraTexto(b); }
   return new Blob([JSON.stringify({ app: 'adoracao-em-familia', v: 1, projetos: ps, midia, ...(tudo ? { familia, respostas: Object.fromEntries(ps.map(p => [p.id, ls.get('resp:' + p.id, [])])) } : {}) })], { type: 'application/json' });
 }
-async function entregar(blob, nomeArq) {
+async function entregar(blob, nomeArq, enviar) {
+  if (NAT) { const t = await blob.text(); NAT.comeca(nomeArq); for (let i = 0; i < t.length;) { let f = Math.min(t.length, i + 262144); if (f < t.length && /[\uD800-\uDBFF]/.test(t[f - 1])) f--; NAT.parte(t.slice(i, f)); i = f; } if (!NAT.termina(!!enviar)) toast('Não foi possível criar o arquivo.'); return; }
   const f = new File([blob], nomeArq, { type: 'application/json' });
   if (/Android|iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: nomeArq }); return; } catch (e) { if (e.name === 'AbortError') return; } }
   const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = nomeArq; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast('Arquivo salvo: ' + nomeArq);
@@ -295,12 +297,13 @@ async function importar(f) {
 }
 let pedidoInstalar = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
-addEventListener('appinstalled', () => { $('#instalar').hidden = true; toast('Aplicativo instalado'); });
+addEventListener('appinstalled', () => { $$('.sonavegador').forEach(x => x.hidden = true); toast('Aplicativo instalado'); });
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('#instalar').hidden = true;
+if (NAT) $$('.sonavegador').forEach(x => x.remove()); else $('#conectatv').remove();
 
 const A = {
   async copia() { entregar(await pacote([...projetos.values()], true), 'adoracao-em-familia-copia.json'); },
-  async enviaproj() { const p = P(); entregar(await pacote([p]), (semAc(p.tit).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'projeto') + '.json'); },
+  async enviaproj() { const p = P(); entregar(await pacote([p]), (semAc(p.tit).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'projeto') + '.json', true); },
   async instala() { if (pedidoInstalar) { pedidoInstalar.prompt(); pedidoInstalar = null; return; } $('#comoinst').hidden = !$('#comoinst').hidden; },
   novo() { location.hash = 'montar-' + criar({ tit: 'Novo projeto', s: [] }); },
   faixa(d) { faixa = d.v; quantas = 24; ideias(); },
@@ -336,15 +339,16 @@ const A = {
     });
   },
   vai(d) { vai(+d.v); },
-  cheia() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => toast('Este aparelho não permite tela cheia aqui.')); },
+  cheia() { if (NAT) { telaCheia = !telaCheia; NAT.telaCheia(telaCheia); return; } document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => toast('Este aparelho não permite tela cheia aqui.')); },
   tv() {
     const u = navigator.userAgent, d = /iPhone|iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(u) ? 'android' : 'pc';
     $$('#dtv details').forEach(x => { x.open = x.dataset.d === d; x.hidden = x.dataset.d === 'cel' && local; }); $('#dtv').showModal();
   },
+  conectatv() { NAT?.transmitir(); },
   fechatv() { $('#dtv').close(); },
-  modotv() { $('#dtv').close(); tv = true; exibir(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); },
+  modotv() { $('#dtv').close(); tv = true; exibir(); if (NAT) { telaCheia = true; NAT.telaCheia(true); } else if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); },
   controle() { $('#dtv').close(); if (!juntos) A.juntos(); },
-  fimtv() { tv = false; if (document.fullscreenElement) document.exitFullscreen(); exibir(); },
+  fimtv() { tv = false; if (NAT) { telaCheia = false; NAT.telaCheia(false); } else if (document.fullscreenElement) document.exitFullscreen(); exibir(); },
   juntos() { juntos = !juntos; if (juntos) { transmitir(); toast('Agora todas as telas com este botão ligado mudam de etapa juntas'); } exibir(); },
   eu(d) { quemSou = quemSou === d.v ? '' : d.v; ls.set('eu', quemSou); vez(); },
   sorteio(d) { const p = sorteia(); quemSou = p.id; vez(); document.getElementById('s-' + d.v).textContent = 'Agora é a vez de ' + p.nome + '!'; },

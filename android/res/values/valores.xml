@@ -1,0 +1,10 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+  <string name="nome">Adoração em família</string>
+  <style name="Tema" parent="@android:style/Theme.Material.Light.NoActionBar">
+    <item name="android:statusBarColor">#ffd23f</item>
+    <item name="android:windowLightStatusBar">true</item>
+    <item name="android:navigationBarColor">#1d1838</item>
+    <item name="android:windowBackground">@android:color/white</item>
+  </style>
+</resources>
