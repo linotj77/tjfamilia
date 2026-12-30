@@ -3,7 +3,11 @@ package br.adoracaoemfamilia;
 import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
+import android.content.Context;
+import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.net.wifi.WifiManager;
+import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -40,6 +44,8 @@ public class Principal extends Activity {
     private ValueCallback<Uri[]> escolha;
     private File pronto;
     private volatile String recebido;
+    private Rede rede;
+    private WifiManager.MulticastLock trava;
     private boolean cheia;
     private int barras;
 
@@ -56,6 +62,9 @@ public class Principal extends Activity {
         s.setAllowFileAccess(false);
         s.setAllowContentAccess(true);
         s.setTextZoom(100);
+        rede = new Rede(new Rede.Pagina() { @Override public void chame(final String js) {
+            runOnUiThread(new Runnable() { @Override public void run() { if (!isDestroyed()) web.evaluateJavascript(js, null); } });
+        } });
         web.addJavascriptInterface(new Ponte(), "AppAndroid");
         web.setWebViewClient(new WebViewClient() {
             @Override public WebResourceResponse shouldInterceptRequest(WebView v, WebResourceRequest r) {
@@ -100,7 +109,7 @@ public class Principal extends Activity {
             }
         });
         if (b == null) guarda(getIntent());
-        if (b == null || web.restoreState(b) == null) web.loadUrl("https://" + HOST + "/index.html");
+        if (b == null || web.restoreState(b) == null) web.loadUrl("https://" + HOST + "/index.html" + (televisao() ? "?estudo=tv" : ""));
     }
 
     private WebResourceResponse deDentro(Uri u) {
@@ -110,6 +119,8 @@ public class Principal extends Activity {
         try { return new WebResourceResponse(t, "utf-8", getAssets().open(c)); }
         catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0])); }
     }
+
+    private boolean televisao() { return getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) || getPackageManager().hasSystemFeature("android.hardware.type.television"); }
 
     /** Respostas que voltam da aba do navegador. A página pede confirmação antes de guardar. */
     private void guarda(Intent i) {
@@ -129,7 +140,7 @@ public class Principal extends Activity {
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { raiz.removeAllViews(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { rede.encerrar(); if (trava != null && trava.isHeld()) trava.release(); raiz.removeAllViews(); web.destroy(); super.onDestroy(); }
 
     @Override public void onBackPressed() {
         if (video != null) fimVideo.onCustomViewHidden();
@@ -197,6 +208,23 @@ public class Principal extends Activity {
                 if (s) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             } });
         }
+        // TV pela rede de casa: ver Rede.java
+        @JavascriptInterface public boolean ehTv() { return televisao(); }
+        @JavascriptInterface public synchronized String tvEspera() {
+            if (trava == null) try {
+                trava = ((WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE)).createMulticastLock("adoracao");
+                trava.acquire();
+            } catch (Exception e) { /* TV com cabo */ }
+            String nome = Build.MODEL == null ? "TV" : Build.MODEL;
+            rede.esperar(nome);
+            return nome + "\n" + Rede.endereco();
+        }
+        @JavascriptInterface public String tvProxima() { String l = rede.proxima(); return l == null ? "" : l; }
+        @JavascriptInterface public void tvBusca() { rede.buscar(); }
+        @JavascriptInterface public String tvLista() { return rede.lista(); }
+        @JavascriptInterface public void tvConecta(String ip) { rede.conectar(ip); }
+        @JavascriptInterface public void tvManda(String l) { rede.mandar(l); }
+        @JavascriptInterface public void tvFecha() { rede.desligar(); }
         @JavascriptInterface public String recebido() { String r = recebido; recebido = null; return r == null ? "" : r; }
         /** Abre o estudo em uma aba do navegador: de preferência no Chrome. */
         @JavascriptInterface public boolean abrirEstudo(String endereco) {

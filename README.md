@@ -27,6 +27,14 @@ Projetos, nomes, respostas, imagens e vídeos ficam só no aparelho. Nada é env
 
 **Exibir** abre só o estudo em outra aba, para transmitir à TV. No aplicativo Android, o projeto passa para o navegador na parte do endereço depois do `#`, que não é enviada a nenhum servidor. **Guardar no aplicativo** leva as respostas de volta.
 
+## TV com Android (Mi TV Stick e outras)
+
+1. Na TV, instale o aplicativo **Downloader** e abra nele `linotj77.github.io/tjfamilia/tv.apk`.
+2. Abra o **Adoração em família** na TV e deixe na tela de espera.
+3. No celular Android, abra o aplicativo, toque em **Exibir** e em **Transmitir para a TV**.
+
+Celular e TV conversam direto pelo Wi-Fi de casa (porta 47630), sem internet e sem Chromecast. A TV só aceita conexões enquanto o aplicativo está aberto nela.
+
 ## Arquivos
 
 | Arquivo | O que faz |

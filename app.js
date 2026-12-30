@@ -13,7 +13,7 @@ const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d
 const dataBR = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s.split('-').reverse().join('/') : '';
 
 /* ---------- estado ---------- */
-const EU = uid(), NAT = window.AppAndroid || null; // NAT: funções do aplicativo Android, quando existe
+const EU = uid(), NAT = window.AppAndroid || null; NTV = !!NAT?.ehTv?.(); // NAT: funções do aplicativo Android, quando existe; NTV: ele está na TV
 let db = null, assets = null, local = false, carregou = false, famOk = false;
 const projetos = new Map(); const sujos = new Set();
 let familia = { nome: '', pessoas: [] }, aovivo = null;
@@ -237,7 +237,8 @@ function exibir() {
   if (!passo) c = `<p style="font-weight:700">Adoração em família${dataBR(p.data) ? ', ' + dataBR(p.data) : ''}</p><h1>${esc(p.tit)}</h1>${p.tema ? `<p class="per">${esc(p.tema)}</p>` : ''}${ESTUDO && !tv ? `<div><button class="pri" data-a="tv">${conexao ? 'Parar transmissão' : 'Transmitir para a TV'}</button></div>` : ''}<div class="row">${p.s.map((x, i) => `<button data-a="vai" data-v="${i + 1}" style="background:#ffffffb8">${esc(x.tit)}</button>`).join('')}</div>`;
   else if (ult) c = `<h1>Até o próximo estudo!</h1>${ESTUDO === 'app' ? '<div><button class="pri" data-a="devolve">Guardar respostas e metas no aplicativo</button></div>' : ''}<div class="ops"><div class="cx" style="align-content:start"><h3>Participação de cada um</h3><div class="res" data-part="1"></div></div><div class="cx" style="align-content:start"><h3>Metas da semana</h3><div class="res" data-metas="1"></div></div></div>`;
   else c = `<div class="tag">${ico(s.t)}<span>${T[s.t].n}${+s.min ? `, ${+s.min} min` : ''}${nome(s.quem) ? `, com ${esc(nome(s.quem))}` : ''}</span></div><h2>${esc(s.tit)}</h2>${s.texto ? `<p style="max-width:60ch">${esc(s.texto)}</p>` : ''}${s.t !== 'quem' ? bibl(s) : ''}${lig(s, ROT[s.t] || 'Abrir link')}${gal(s)}${JOGO[s.t] ? JOGO[s.t]({ ...s, itens: s.itens || [] }) : ''}${pergs(s)}`;
-  e.innerHTML = `<div class="bar">${ESTUDO === 'app' ? '<button data-a="devolve">Guardar no aplicativo</button>' : ESTUDO ? '<button data-a="fechaaba">Fechar</button>' : `<a class="btn" href="#projetos">Sair</a><a class="btn" href="#montar-${esc(p.id)}">Editar</a>`}<button class="pri" data-a="tv"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5h18v14h-7M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3"/></svg>${conexao ? 'Parar transmissão' : 'Transmitir para a TV'}</button><button data-a="cheia">Tela cheia</button><button data-a="fimtv">Sair do modo TV</button>${local ? '' : `<button data-a="juntos" aria-pressed="${juntos}" title="Todos os aparelhos ficam na mesma etapa">Telas juntas</button>`}<div id="vez"></div></div><main id="palco">${c}</main><div id="pe"><button data-a="vai" data-v="${passo - 1}" ${passo ? '' : 'disabled'}>Voltar</button><div id="pts">${Array.from({ length: p.s.length + 2 }, (_, i) => `<button data-a="vai" data-v="${i}" class="${i <= passo ? 'v' : ''}" aria-label="Ir para a tela ${i + 1}" ${i === passo ? 'aria-current="step"' : ''}></button>`).join('')}</div><button data-a="vai" data-v="${passo + 1}" ${ult ? 'disabled' : ''}>${passo ? 'Avançar' : 'Começar'}</button></div>`;
+  e.innerHTML = `<div class="bar">${ESTUDO === 'app' ? '<button data-a="devolve">Guardar no aplicativo</button>' : ESTUDO ? '<button data-a="fechaaba">Fechar</button>' : `<a class="btn" href="#projetos">Sair</a><a class="btn" href="#montar-${esc(p.id)}">Editar</a>`}<button class="pri" data-a="tv"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5h18v14h-7M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3"/></svg>${conexao ? 'Parar transmissão' : 'Transmitir para a TV'}</button><button data-a="cheia">Tela cheia</button><button data-a="fimtv">Sair do modo TV</button>${NAT && !NTV && !conexao ? '<button data-a="nonavegador">Abrir no navegador</button>' : ''}${local ? '' : `<button data-a="juntos" aria-pressed="${juntos}" title="Todos os aparelhos ficam na mesma etapa">Telas juntas</button>`}<div id="vez"></div></div><main id="palco">${c}</main><div id="pe"><button data-a="vai" data-v="${passo - 1}" ${passo ? '' : 'disabled'}>Voltar</button><div id="pts">${Array.from({ length: p.s.length + 2 }, (_, i) => `<button data-a="vai" data-v="${i}" class="${i <= passo ? 'v' : ''}" aria-label="Ir para a tela ${i + 1}" ${i === passo ? 'aria-current="step"' : ''}></button>`).join('')}</div><button data-a="vai" data-v="${passo + 1}" ${ult ? 'disabled' : ''}>${passo ? 'Avançar' : 'Começar'}</button></div>`;
+  if (conexao?.nat && conexao.proj !== p.id) mandarProjeto();
   vez(); pintarResp();
 }
 function pintarResp() {
@@ -260,6 +261,7 @@ const transmitir = () => db?.doc('estado/aovivo').set({ id: rota.id, passo, em: 
 /* ---------- rotas ---------- */
 function mostrar() {
   const m = location.hash.match(/^#(montar|exibir)-([a-z0-9]+)$/), v = m ? m[1] : 'casa';
+  if (ESTUDO === 'tv' && NAT && !projetos.has(m?.[2])) { espera(); return; }
   if (ESTUDO && v !== 'exibir') { location.replace('./'); return; }
   if (rota.v !== v || rota.id !== m?.[2]) { pararCron(); if (v === 'exibir' && rota.id !== m[2]) { passo = 0; G = {}; } if (v === 'montar' && rota.id !== m[2]) abertas = new Set(); if (v !== 'exibir') { juntos = tv = false; $('#dtv').close?.(); } }
   if (NAT) { NAT.telaLigada(v === 'exibir'); if (v !== 'exibir' && telaCheia) { telaCheia = false; NAT.telaCheia(false); } }
@@ -315,9 +317,9 @@ async function importar(f) {
 const passaPor = async (dados, fluxo) => new Uint8Array(await new Response(new Blob([dados]).stream().pipeThrough(fluxo)).arrayBuffer());
 async function fechar64(o) { const u = await passaPor(JSON.stringify(o), new CompressionStream('gzip')); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
 async function abrir64(t) { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); return JSON.parse(new TextDecoder().decode(await passaPor(Uint8Array.from(s, c => c.charCodeAt(0)), new DecompressionStream('gzip')))); }
-async function abrirEstudo(id) {
+async function abrirEstudo(id, navegador) { // no aplicativo Android o estudo abre nele mesmo, que fala com a TV
   const p = projetos.get(id), aqui = () => { location.hash = 'exibir-' + id; }; if (!p) return; if (rota.v === 'casa') casa();
-  if (navigator.standalone || !local) return aqui(); // iPhone instalado: o navegador não enxerga os dados do aplicativo
+  if (navigator.standalone || !local || (NAT && !navegador)) return aqui(); // iPhone instalado: o navegador não enxerga os dados do aplicativo
   if (NAT) {
     try {
       const s = p.s.map(({ midia, ...x }) => midia?.length ? { ...x, semMidia: true } : x);
@@ -338,6 +340,7 @@ async function receberEstudo() {
 // O navegador devolve as respostas; a pessoa confirma antes de guardar.
 window.receberDoNavegador = async () => {
   const u = NAT?.recebido?.(); if (!u) return;
+  if (u.startsWith('adoracaofamilia://tv')) { await conectado; const id = u.split('#')[1]; if (projetos.has(id)) { location.hash = 'exibir-' + id; mostrar(); procurar(); } return; }
   try {
     const d = await abrir64(u.slice(u.indexOf('#') + 1)); if (!certo(d)) throw 0; await conectado;
     const respostas = Object.fromEntries(Object.entries(d.respostas || {}).filter(([id]) => projetos.has(id))), id = Object.keys(respostas)[0]; if (!id) { toast('O projeto deste estudo não está mais no aplicativo.'); return; }
@@ -379,21 +382,50 @@ function guiaTv() {
 const rolagem = () => { const m = document.documentElement; return m.scrollHeight - innerHeight; };
 let tRol; addEventListener('scroll', () => { if (conexao && !tRol) tRol = setTimeout(() => { tRol = 0; mandar({ y: scrollY / Math.max(1, rolagem()) }); }, 120); });
 for (const t of ['play', 'pause', 'seeked']) document.addEventListener(t, e => { const i = $$('#palco video').indexOf(e.target); if (!conexao || i < 0) return; e.target.muted = true; mandar({ v: i, p: e.target.paused, s: e.target.currentTime }); }, true);
+// O que chega pela rede só pode ter números, letras simples e as opções do quiz, que são escapadas ao desenhar.
+const puro = (x, k) => Array.isArray(x) ? x.map(y => puro(y, k)) : x && typeof x === 'object' ? Object.fromEntries(Object.entries(x).filter(([c]) => /^\w{1,60}$/.test(c)).map(([c, y]) => [c, puro(y, c)])) : typeof x === 'string' && k !== 'o' && !/^\w*$/.test(x) ? '' : x;
+function espera() {
+  const [nomeTv, ip] = NAT.tvEspera().split('\n'), e = $('#exibir'); projetos.clear(); rota = { v: 'exibir' }; NAT.telaLigada(true);
+  $('#casa').hidden = $('#montar').hidden = true; e.hidden = false; e.classList.remove('rec'); e.style.setProperty('--f', COR.sol);
+  e.innerHTML = `<main id="palco"><h1>Pronto para receber o estudo</h1><p class="per">No celular, abra o aplicativo Adoração em família, toque em Exibir e depois em Transmitir para a TV.</p><div class="cx"><p>Esta TV aparece na lista como <b>${esc(nomeTv)}</b>.</p><p>${ip ? `Se não aparecer, digite no celular: <b>${esc(ip)}</b>` : 'Conecte esta TV ao mesmo Wi-Fi do celular e abra o aplicativo de novo.'}</p></div><div><button id="sotv" data-a="sonatv">Usar só na TV, sem celular</button></div></main>`;
+  $('#sotv').focus();
+}
+// Celular: procura TVs com este aplicativo aberto
+function procurar() { const d = $('#dtvs'); if (!d.open) d.showModal(); $('#tvst').textContent = 'Procurando TVs no seu Wi-Fi…'; $('#tvs').innerHTML = ''; $('#tvrep').hidden = true; NAT.tvBusca(); }
+window.tvAchou = fimBusca => {
+  let l = []; try { l = JSON.parse(NAT.tvLista()); } catch {}
+  $('#tvs').innerHTML = l.map(t => `<button class="pri" data-a="tvesta" data-v="${esc(t.ip)}">${esc(t.nome)}</button>`).join('');
+  $('#tvst').textContent = l.length ? 'Toque na sua TV:' : fimBusca ? 'Nenhuma TV encontrada. Abra este aplicativo na TV e procure de novo.' : 'Procurando TVs no seu Wi-Fi…'; if (fimBusca) $('#tvrep').hidden = false;
+};
+function ligarNat(ip) { $('#tvst').textContent = 'Conectando…'; NAT.tvConecta(ip); }
+window.tvEstado = e => {
+  if (e === 'ligada') {
+    const c = conexao = { nat: true, state: 'connected', send: x => NAT.tvManda(x), terminate() { c.state = 'terminated'; conexao = null; NAT.tvFecha(); if (rota.v === 'exibir') exibir(); toast('Transmissão encerrada'); } };
+    $('#dtvs').close(); if (rota.v === 'exibir') exibir(); toast('O estudo está na TV. Use o celular como controle.');
+  } else if (e === 'falhou') { $('#tvst').textContent = 'Não consegui conectar. Veja se o aplicativo está aberto na TV e se os dois estão no mesmo Wi-Fi.'; $('#tvrep').hidden = false; }
+  else if (conexao?.nat) { conexao.state = 'closed'; conexao = null; if (rota.v === 'exibir') exibir(); toast('A conexão com a TV caiu', 'Conectar', procurar); }
+};
+function mandarProjeto() { const p = P(); conexao.proj = p.id; mandar({ projeto: pacoteDe(p) }); mandarMidia(); }
 function telaDaTv() {
-  $('#exibir').classList.add('rec'); const partes = {}; let antes = '';
+  if (!NAT) $('#exibir').classList.add('rec'); const partes = {}; let antes = '';
   const chegou = async o => {
+    if (o.projeto) { if (!certo(o.projeto) || !o.projeto.projetos[0]) return; projetos.clear(); familia = { nome: '', pessoas: [] }; antes = ''; await guardarDados({ ...o.projeto, midia: {} }); const id = [...projetos.keys()][0]; if (!id) return; $('#exibir').classList.add('rec'); passo = 0; G = {}; tv = true; history.replaceState(null, '', '#exibir-' + id); mostrar(); return; }
+    if (!projetos.size) return;
     if (o.d) { const [c, b] = o.d.split(','), x = atob(b), u = Uint8Array.from(x, k => k.charCodeAt(0)); await assets?.guardar(o.m, new Blob([u], { type: c.slice(5).split(';')[0] })); exibir(); return; }
     if ('y' in o) { scrollTo(0, o.y * rolagem()); return; }
     if ('v' in o) { const v = $$('#palco video')[o.v]; if (!v) return; if (Math.abs(v.currentTime - o.s) > .7) v.currentTime = o.s; if (o.p) v.pause(); else v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); return; }
-    const k = JSON.stringify([o.passo, o.G, o.familia]), mudou = passo !== o.passo; ({ passo, G, resp, familia, quemSou } = o); if (k !== antes) { antes = k; exibir(); if (mudou) scrollTo(0, 0); } else { vez(); pintarResp(); }
+    const k = JSON.stringify([o.passo, o.G, o.familia]), mudou = passo !== o.passo; ({ resp, familia, quemSou } = o); passo = +o.passo || 0; G = puro(o.G); if (k !== antes) { antes = k; exibir(); if (mudou) scrollTo(0, 0); } else { vez(); pintarResp(); }
   };
-  const liga = c => { c.onmessage = e => { try { const { n, i, q, t } = JSON.parse(e.data), l = partes[n] ||= []; l[i] = t; if (l.filter(x => x != null).length === q) { delete partes[n]; chegou(JSON.parse(l.join(''))); } } catch (x) { console.warn(x); } }; const oi = () => c.send('pronto'); c.state === 'connected' ? oi() : c.onconnect = oi; };
+  let vezDe = Promise.resolve(); const junta = texto => { try { const { n, i, q, t } = JSON.parse(texto), l = partes[n] ||= []; l[i] = t; if (l.filter(x => x != null).length === q) { delete partes[n]; const o = JSON.parse(l.join('')); vezDe = vezDe.then(() => chegou(o)).catch(x => console.warn(x)); } } catch (x) { console.warn(x); } };
+  if (NAT) { window.tvChegou = () => { for (let l; (l = NAT.tvProxima());) junta(l); }; window.tvSaiu = () => { vezDe = vezDe.then(espera); }; window.tvChegou(); return; }
+  const liga = c => { c.onmessage = e => junta(e.data); const oi = () => c.send('pronto'); c.state === 'connected' ? oi() : c.onconnect = oi; };
   navigator.presentation?.receiver?.connectionList.then(l => { l.connections.forEach(liga); l.onconnectionavailable = e => liga(e.connection); });
 }
 let pedidoInstalar = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
 addEventListener('appinstalled', () => { $$('.sonavegador').forEach(x => x.hidden = true); toast('Aplicativo instalado'); });
 if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('#instalar').hidden = true;
+if (NTV) $('#voltatv').hidden = false;
 if (NAT) $$('.sonavegador').forEach(x => x.remove()); else $('#conectatv').remove();
 
 const A = {
@@ -438,16 +470,24 @@ const A = {
   tv() {
     const u = navigator.userAgent;
     if (conexao) { conexao.terminate(); return; }
-    if (NAT) { NAT.transmitir(); toast('Escolha a TV na lista e volte para cá', 'Outras formas', guiaTv); return; }
-    if (/Android/.test(u) && ESTUDO === 'app') { location.href = 'adoracaofamilia://transmitir'; toast('Escolha a TV na lista e volte para cá', 'Outras formas', guiaTv); return; }
+    if (NAT) { procurar(); return; }
+    if (/Android/.test(u) && ESTUDO === 'app') { location.href = 'adoracaofamilia://tv#' + rota.id; toast('A lista de TVs abre no aplicativo', 'Outras formas', guiaTv); return; }
     if (/Android|iPhone|iPad/.test(u) || !window.PresentationRequest) { guiaTv(); return; }
     buscarTv();
   },
+  voltatv() { location.replace('index.html?estudo=tv'); },
   fechaaba() { window.close(); setTimeout(() => location.replace('./'), 300); },
   async devolve() {
     const id = rota.id; location.href = 'adoracaofamilia://respostas#' + await fechar64({ app: 'adoracao-em-familia', v: 1, projetos: [], familia, respostas: { [id]: resp } });
     toast('No aplicativo, toque em Guardar para confirmar');
   },
+  nonavegador() { abrirEstudo(rota.id, true); },
+  tvip() { const v = $('#ipt').value.trim(); if (v) ligarNat(v); },
+  tvesta(d) { ligarNat(d.v); },
+  tvdenovo() { procurar(); },
+  fechatvs() { $('#dtvs').close(); },
+  outras() { $('#dtvs').close(); guiaTv(); },
+  sonatv() { location.replace('./'); },
   conectatv() { NAT?.transmitir(); },
   fechatv() { $('#dtv').close(); },
   modotv() { $('#dtv').close(); tv = true; exibir(); if (NAT) { telaCheia = true; NAT.telaCheia(true); } else if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); },
