@@ -6,6 +6,7 @@ import android.content.Intent;
 import android.content.Context;
 import android.content.pm.PackageManager;
 import android.net.Uri;
+import android.net.nsd.NsdManager;
 import android.net.wifi.WifiManager;
 import android.os.Build;
 import android.os.Bundle;
@@ -45,6 +46,7 @@ public class Principal extends Activity {
     private File pronto;
     private volatile String recebido;
     private Rede rede;
+    private BuscaCast busca;
     private WifiManager.MulticastLock trava;
     private boolean cheia;
     private int barras;
@@ -120,6 +122,14 @@ public class Principal extends Activity {
         catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0])); }
     }
 
+    /** Deixa o Wi-Fi receber as respostas da busca de TVs. */
+    private synchronized void ouvirRede() {
+        if (trava == null) try {
+            trava = ((WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE)).createMulticastLock("adoracao");
+            trava.acquire();
+        } catch (Exception e) { /* aparelho sem Wi-Fi */ }
+    }
+
     private boolean televisao() { return getPackageManager().hasSystemFeature(PackageManager.FEATURE_LEANBACK) || getPackageManager().hasSystemFeature("android.hardware.type.television"); }
 
     /** Respostas que voltam da aba do navegador. A página pede confirmação antes de guardar. */
@@ -140,7 +150,7 @@ public class Principal extends Activity {
     @Override protected void onSaveInstanceState(Bundle b) { super.onSaveInstanceState(b); web.saveState(b); }
     @Override protected void onPause() { super.onPause(); web.onPause(); }
     @Override protected void onResume() { super.onResume(); web.onResume(); }
-    @Override protected void onDestroy() { rede.encerrar(); if (trava != null && trava.isHeld()) trava.release(); raiz.removeAllViews(); web.destroy(); super.onDestroy(); }
+    @Override protected void onDestroy() { if (busca != null) busca.para(); rede.encerrar(); if (trava != null && trava.isHeld()) trava.release(); raiz.removeAllViews(); web.destroy(); super.onDestroy(); }
 
     @Override public void onBackPressed() {
         if (video != null) fimVideo.onCustomViewHidden();
@@ -210,17 +220,22 @@ public class Principal extends Activity {
         }
         // TV pela rede de casa: ver Rede.java
         @JavascriptInterface public boolean ehTv() { return televisao(); }
-        @JavascriptInterface public synchronized String tvEspera() {
-            if (trava == null) try {
-                trava = ((WifiManager) getApplicationContext().getSystemService(Context.WIFI_SERVICE)).createMulticastLock("adoracao");
-                trava.acquire();
-            } catch (Exception e) { /* TV com cabo */ }
+        @JavascriptInterface public String tvEspera() {
+            ouvirRede();
             String nome = Build.MODEL == null ? "TV" : Build.MODEL;
             rede.esperar(nome);
             return nome + "\n" + Rede.endereco();
         }
         @JavascriptInterface public String tvProxima() { String l = rede.proxima(); return l == null ? "" : l; }
-        @JavascriptInterface public void tvBusca() { rede.buscar(); }
+        @JavascriptInterface public void tvBusca() {
+            ouvirRede();
+            rede.buscar();
+            runOnUiThread(new Runnable() { @Override public void run() {
+                if (busca != null) busca.para();
+                busca = new BuscaCast((NsdManager) getSystemService(Context.NSD_SERVICE), rede);
+                busca.comeca();
+            } });
+        }
         @JavascriptInterface public String tvLista() { return rede.lista(); }
         @JavascriptInterface public void tvConecta(String ip) { rede.conectar(ip); }
         @JavascriptInterface public void tvManda(String l) { rede.mandar(l); }

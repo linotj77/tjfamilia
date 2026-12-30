@@ -30,6 +30,8 @@ import org.json.JSONObject;
  */
 class Rede {
     interface Pagina { void chame(String js); }
+    /** Uma TV conectada: por este aplicativo aberto nela ou por Google Cast. */
+    interface Destino { void start(); void manda(String linha); void para(); }
 
     static final int PORTA = 47630;
     private static final String PERGUNTA = "ADORACAO?1", RESPOSTA = "ADORACAO!1:", OLA = "ADORACAO1";
@@ -120,7 +122,10 @@ class Rede {
 
     // ---------- no celular ----------
     private final Map<String, String> tvs = Collections.synchronizedMap(new LinkedHashMap<String, String>());
-    private volatile Envio envio;
+    private volatile Destino envio;
+    void achou(String id, String nome) { if (tvs.put(id, nome) == null) pagina.chame("window.tvAchou&&tvAchou()"); }
+    void estado(Destino d, String e) { if (envio == d) pagina.chame("window.tvEstado&&tvEstado('" + e + "')"); }
+    void acabou(Destino d) { if (envio == d) envio = null; }
 
     String lista() {
         JSONArray l = new JSONArray();
@@ -152,12 +157,14 @@ class Rede {
         } }.start();
     }
 
-    private class Envio extends Thread {
+    private class Envio extends Thread implements Destino {
         final String ip;
         final BlockingQueue<String> fila = new LinkedBlockingQueue<String>();
         final Socket s = new Socket();
         Envio(String ip) { super("envia-tv"); this.ip = ip; }
-        private void estado(String e) { if (envio == this) pagina.chame("window.tvEstado&&tvEstado('" + e + "')"); }
+        private void estado(String e) { Rede.this.estado(this, e); }
+        @Override public void manda(String t) { fila.offer(t); }
+        @Override public void para() { fila.offer(""); }
         @Override public void run() {
             boolean ligou = false;
             try {
@@ -183,18 +190,19 @@ class Rede {
             } catch (Exception e) { Log.w("Adoracao", e); }
             fecha(s);
             estado(ligou ? "caiu" : "falhou");
-            if (envio == this) envio = null;
+            acabou(this);
         }
     }
 
     synchronized void conectar(String ip) {
         desligar();
-        if (!ip.matches("\\d{1,3}(\\.\\d{1,3}){3}")) { pagina.chame("window.tvEstado&&tvEstado('falhou')"); return; }
-        envio = new Envio(ip);
+        java.util.regex.Matcher m = java.util.regex.Pattern.compile("(cast:)?(\\d{1,3}(?:\\.\\d{1,3}){3})(?::(\\d{2,5}))?").matcher(ip);
+        if (!m.matches()) { pagina.chame("window.tvEstado&&tvEstado('falhou')"); return; }
+        envio = m.group(1) == null ? new Envio(m.group(2)) : new Cast(this, m.group(2), m.group(3) == null ? 8009 : Integer.parseInt(m.group(3)));
         envio.start();
     }
-    void mandar(String t) { Envio e = envio; if (e != null && !t.isEmpty() && t.indexOf('\n') < 0) e.fila.offer(t); }
-    synchronized void desligar() { Envio e = envio; envio = null; if (e != null) { e.fila.offer(""); } }
+    void mandar(String t) { Destino e = envio; if (e != null && !t.isEmpty() && t.indexOf('\n') < 0) e.manda(t); }
+    synchronized void desligar() { Destino e = envio; envio = null; if (e != null) e.para(); }
 
     synchronized void encerrar() { desligar(); fecha(porta); porta = null; fecha(celular); DatagramSocket d = ouvido; if (d != null) d.close(); }
 }

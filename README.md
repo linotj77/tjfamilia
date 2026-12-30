@@ -35,6 +35,10 @@ Projetos, nomes, respostas, imagens e vídeos ficam só no aparelho. Nada é env
 
 Celular e TV conversam direto pelo Wi-Fi de casa (porta 47630), sem internet e sem Chromecast. A TV só aceita conexões enquanto o aplicativo está aberto nela.
 
+## TVs com Google Cast, pelo aplicativo Android
+
+O aplicativo procura as TVs no Wi-Fi e abre nelas a página `receptor/`, sem passar pelo Chrome (`android/src/.../Cast.java` e `BuscaCast.java`). O Application ID fica em `Cast.java` e em `cast.js`.
+
 ## TVs com Google Cast, pelo Chrome
 
 1. Em <https://cast.google.com/publish>, crie um **Custom Receiver** com a URL `https://linotj77.github.io/tjfamilia/receptor/` e publique.

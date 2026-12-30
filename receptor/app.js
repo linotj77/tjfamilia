@@ -299,7 +299,7 @@ var _a, _b, _c;
     $("#tvrep").hidden = true;
     NAT.tvBusca();
   }, ligarNat2 = function(ip) {
-    $("#tvst").textContent = "Conectando…";
+    $("#tvst").textContent = "Abrindo o estudo na TV… pode levar até 30 segundos.";
     NAT.tvConecta(ip);
   }, mandarProjeto2 = function() {
     const p = P();
@@ -911,9 +911,9 @@ var _a, _b, _c;
   });
   const pacoteDe = (p) => ({ app: "adoracao-em-familia", v: 1, projetos: [p], familia, respostas: { [p.id]: resp } });
   async function mandar(o) {
-    const c = conexao, t = JSON.stringify(o), n = uid(), q = Math.ceil(t.length / 16e3);
+    const c = conexao, t = JSON.stringify(o), n = uid(), q = Math.ceil(t.length / 8e3);
     for (let i = 0; i < q && c === conexao && (c == null ? void 0 : c.state) === "connected"; i++) {
-      c.send(JSON.stringify({ n, i, q, t: t.slice(i * 16e3, i * 16e3 + 16e3) }));
+      c.send(JSON.stringify({ n, i, q, t: t.slice(i * 8e3, i * 8e3 + 8e3) }));
       if (i % 20 === 19) await new Promise((r) => setTimeout(r, 30));
     }
   }
@@ -1020,8 +1020,8 @@ var _a, _b, _c;
       l = JSON.parse(NAT.tvLista());
     } catch (e) {
     }
-    $("#tvs").innerHTML = l.map((t) => `<button class="pri" data-a="tvesta" data-v="${esc(t.ip)}">${esc(t.nome)}</button>`).join("");
-    $("#tvst").textContent = l.length ? "Toque na sua TV:" : fimBusca ? "Nenhuma TV encontrada. Abra este aplicativo na TV e procure de novo." : "Procurando TVs no seu Wi-Fi…";
+    $("#tvs").innerHTML = l.map((t) => `<button class="pri" data-a="tvesta" data-v="${esc(t.ip)}">${esc(t.nome)}${t.ip.startsWith("cast:") ? "" : " (aplicativo aberto na TV)"}</button>`).join("");
+    $("#tvst").textContent = l.length ? "Toque na sua TV:" : fimBusca ? "Ainda não achei nenhuma TV. Ela está ligada e no mesmo Wi-Fi?" : "Procurando TVs no seu Wi-Fi…";
     if (fimBusca) $("#tvrep").hidden = false;
   };
   window.tvEstado = (e) => {
@@ -1036,8 +1036,11 @@ var _a, _b, _c;
       $("#dtvs").close();
       if (rota.v === "exibir") exibir2();
       toast2("O estudo está na TV. Use o celular como controle.");
+    } else if (e.startsWith("recusou")) {
+      $("#tvst").textContent = `Achei a TV, mas ela não abriu o estudo (código ${e.slice(8)}). Tire a TV da energia por 10 segundos, ligue e tente de novo.`;
+      $("#tvrep").hidden = false;
     } else if (e === "falhou") {
-      $("#tvst").textContent = "Não consegui conectar. Veja se o aplicativo está aberto na TV e se os dois estão no mesmo Wi-Fi.";
+      $("#tvst").textContent = "Não consegui conectar à TV. Veja se ela está ligada e no mesmo Wi-Fi.";
       $("#tvrep").hidden = false;
     } else if (conexao == null ? void 0 : conexao.nat) {
       conexao.state = "closed";

@@ -359,8 +359,8 @@ addEventListener('storage', e => {
 /* ---------- TV: o estudo aparece nela e esta aba vira o controle ---------- */
 const pacoteDe = p => ({ app: 'adoracao-em-familia', v: 1, projetos: [p], familia, respostas: { [p.id]: resp } });
 async function mandar(o) { // cada mensagem tem limite de tamanho, então vai em partes
-  const c = conexao, t = JSON.stringify(o), n = uid(), q = Math.ceil(t.length / 16000);
-  for (let i = 0; i < q && c === conexao && c?.state === 'connected'; i++) { c.send(JSON.stringify({ n, i, q, t: t.slice(i * 16000, i * 16000 + 16000) })); if (i % 20 === 19) await new Promise(r => setTimeout(r, 30)); }
+  const c = conexao, t = JSON.stringify(o), n = uid(), q = Math.ceil(t.length / 8000);
+  for (let i = 0; i < q && c === conexao && c?.state === 'connected'; i++) { c.send(JSON.stringify({ n, i, q, t: t.slice(i * 8000, i * 8000 + 8000) })); if (i % 20 === 19) await new Promise(r => setTimeout(r, 30)); }
 }
 let tEsp; function espelhar() { if (!conexao) return; clearTimeout(tEsp); tEsp = setTimeout(() => mandar({ passo, G, resp, familia, quemSou }), 40); }
 async function mandarMidia() { for (const s of P()?.s || []) for (const m of s.midia || []) { const b = await assets?.ler(m.id); if (b && conexao) await mandar({ m: m.id, d: await paraTexto(b) }); } }
@@ -414,15 +414,16 @@ function espera() {
 function procurar() { const d = $('#dtvs'); if (!d.open) d.showModal(); $('#tvst').textContent = 'Procurando TVs no seu Wi-Fi…'; $('#tvs').innerHTML = ''; $('#tvrep').hidden = true; NAT.tvBusca(); }
 window.tvAchou = fimBusca => {
   let l = []; try { l = JSON.parse(NAT.tvLista()); } catch {}
-  $('#tvs').innerHTML = l.map(t => `<button class="pri" data-a="tvesta" data-v="${esc(t.ip)}">${esc(t.nome)}</button>`).join('');
-  $('#tvst').textContent = l.length ? 'Toque na sua TV:' : fimBusca ? 'Nenhuma TV encontrada. Abra este aplicativo na TV e procure de novo.' : 'Procurando TVs no seu Wi-Fi…'; if (fimBusca) $('#tvrep').hidden = false;
+  $('#tvs').innerHTML = l.map(t => `<button class="pri" data-a="tvesta" data-v="${esc(t.ip)}">${esc(t.nome)}${t.ip.startsWith('cast:') ? '' : ' (aplicativo aberto na TV)'}</button>`).join('');
+  $('#tvst').textContent = l.length ? 'Toque na sua TV:' : fimBusca ? 'Ainda não achei nenhuma TV. Ela está ligada e no mesmo Wi-Fi?' : 'Procurando TVs no seu Wi-Fi…'; if (fimBusca) $('#tvrep').hidden = false;
 };
-function ligarNat(ip) { $('#tvst').textContent = 'Conectando…'; NAT.tvConecta(ip); }
+function ligarNat(ip) { $('#tvst').textContent = 'Abrindo o estudo na TV… pode levar até 30 segundos.'; NAT.tvConecta(ip); }
 window.tvEstado = e => {
   if (e === 'ligada') {
     const c = conexao = { nat: true, state: 'connected', send: x => NAT.tvManda(x), terminate() { c.state = 'terminated'; conexao = null; NAT.tvFecha(); if (rota.v === 'exibir') exibir(); toast('Transmissão encerrada'); } };
     $('#dtvs').close(); if (rota.v === 'exibir') exibir(); toast('O estudo está na TV. Use o celular como controle.');
-  } else if (e === 'falhou') { $('#tvst').textContent = 'Não consegui conectar. Veja se o aplicativo está aberto na TV e se os dois estão no mesmo Wi-Fi.'; $('#tvrep').hidden = false; }
+  } else if (e.startsWith('recusou')) { $('#tvst').textContent = `Achei a TV, mas ela não abriu o estudo (código ${e.slice(8)}). Tire a TV da energia por 10 segundos, ligue e tente de novo.`; $('#tvrep').hidden = false; }
+  else if (e === 'falhou') { $('#tvst').textContent = 'Não consegui conectar à TV. Veja se ela está ligada e no mesmo Wi-Fi.'; $('#tvrep').hidden = false; }
   else if (conexao?.nat) { conexao.state = 'closed'; conexao = null; if (rota.v === 'exibir') exibir(); toast('A conexão com a TV caiu', 'Conectar', procurar); }
 };
 function mandarProjeto() { const p = P(); conexao.proj = p.id; mandar({ projeto: pacoteDe(p) }); mandarMidia(); }
