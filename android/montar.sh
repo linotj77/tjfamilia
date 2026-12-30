@@ -8,7 +8,7 @@ cd "$(dirname "$0")"
 JAR=${ANDROID_JAR:-/usr/lib/android-sdk/platforms/android-23/android.jar}
 M=$(mktemp -d)
 mkdir -p "$M/assets" "$M/classes"
-cp -r ../manifest.webmanifest ../fontes ../icones antigo.js "$M/assets/"
+cp -r ../cast.js ../manifest.webmanifest ../fontes ../icones antigo.js "$M/assets/"
 sed 's|<script src="aparelho.js">|<script src="antigo.js"></script>\n&|' ../index.html > "$M/assets/index.html"
 # Converte o código para navegadores internos antigos (Chrome 60 ou mais novo)
 for f in app aparelho dados ideias ideias2; do ${ESBUILD:-npx --yes esbuild@0.25.0} --target=chrome60 --charset=utf8 --log-level=error "../$f.js" --outfile="$M/assets/$f.js"; done

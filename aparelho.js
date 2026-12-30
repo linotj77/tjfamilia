@@ -17,4 +17,4 @@ window.midiaLocal = (() => {
     }
   };
 })();
-if ('serviceWorker' in navigator) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+if ('serviceWorker' in navigator && !window.RECEPTOR) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));

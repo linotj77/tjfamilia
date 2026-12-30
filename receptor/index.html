@@ -1,0 +1,148 @@
+<!DOCTYPE html>
+<html lang="pt-BR"><head><base href="../"><script>window.RECEPTOR=true</script><script src="https://www.gstatic.com/cast/sdk/libs/caf_receiver/v3/cast_receiver_framework.js"></script><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>Adoração em família</title>
+<meta name="description" content="Monte e exiba noites de estudo da Bíblia em família, com projetos prontos para crianças, adolescentes, casais e a família toda.">
+<link rel="icon" href="icones/icone-192.png">
+<link rel="apple-touch-icon" href="icones/icone-180.png">
+<meta name="theme-color" content="#ffd23f" media="(prefers-color-scheme: light)"><meta name="theme-color" content="#33297a" media="(prefers-color-scheme: dark)">
+<meta name="mobile-web-app-capable" content="yes"><meta name="apple-mobile-web-app-title" content="Adoração">
+<style>
+@font-face{font-family:Fredoka;src:url(fontes/fredoka.woff2) format('woff2');font-weight:300 700;font-display:swap}
+@font-face{font-family:'Nunito Sans';src:url(fontes/nunito-sans.woff2) format('woff2');font-weight:200 1000;font-display:swap}
+:root{color-scheme:light dark;--bg:light-dark(#fff,#17132b);--ink:light-dark(#1d1838,#f5f1ff);--mut:light-dark(#575170,#b9b2d6);--card:light-dark(#f3f0fb,#241e42);--line:light-dark(#cfc8e4,#4a4175);--hero:light-dark(#ffd23f,#33297a);--red:#c4301d;--field:light-dark(#fff,#17132b)}
+@supports not (color:light-dark(#fff,#000)){:root{color-scheme:light;--bg:#fff;--ink:#1d1838;--mut:#575170;--card:#f3f0fb;--line:#cfc8e4;--hero:#ffd23f;--field:#fff}}
+:root[data-theme=light]{color-scheme:light}:root[data-theme=dark]{color-scheme:dark}
+*{box-sizing:border-box;min-width:0}[hidden]{display:none!important}
+html{scroll-padding-top:76px}
+body{margin:0;background:var(--bg);color:var(--ink);font:16px/1.55 'Nunito Sans',system-ui,sans-serif;overflow-x:clip}
+h1,h2,h3{font-family:Fredoka,'Trebuchet MS',sans-serif;font-weight:600;line-height:1.08;margin:0;text-wrap:balance}
+h2{font-size:clamp(28px,4vw,40px)}h3{font-size:20px;line-height:1.2}p{margin:0;max-width:68ch}a{color:inherit}
+.band{padding:clamp(28px,4.5vw,60px) max(5vw,16px)}.in{max-width:1240px;margin:auto}
+button,.btn{font:700 16px/1.2 'Nunito Sans',system-ui,sans-serif;color:var(--ink);background:var(--card);border:0;border-radius:12px;min-height:44px;padding:10px 16px;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center;justify-content:center;gap:8px;text-align:center}
+button:hover,.btn:hover{filter:brightness(.95)}button:disabled{opacity:.45;cursor:default}
+.pri{background:var(--red);color:#fff}.lin{background:none;box-shadow:inset 0 0 0 2px var(--line)}
+input,textarea,select{font:16px/1.45 'Nunito Sans',system-ui,sans-serif;width:100%;min-height:44px;padding:9px 12px;border:2px solid var(--line);border-radius:10px;background:var(--field);color:var(--ink)}
+textarea{resize:vertical;min-height:84px;field-sizing:content}
+:focus-visible{outline:3px solid light-dark(#5a35d6,#ffd23f);outline-offset:2px}
+.row{display:flex;flex-wrap:wrap;gap:10px;align-items:center}.mut{color:var(--mut)}.sm{font-size:14px}
+.ic{width:40px;height:40px;border-radius:11px;display:grid;place-items:center;flex:none;color:#1d1838}.ic svg{width:24px;height:24px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style></head><body>
+
+<div id="casa">
+<style>
+#topo{position:sticky;top:0;z-index:5;background:var(--hero);padding:10px max(5vw,16px)}
+#topo .in{display:flex;gap:4px 18px;align-items:center;flex-wrap:nowrap;overflow-x:auto}
+#topo a{text-decoration:none;font-weight:700;padding:10px 4px;flex:none}#topo a:first-child{font:600 20px Fredoka,sans-serif;margin-right:auto}
+#hero{background:var(--hero);padding-top:20px}
+#hero .in{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.15fr);gap:28px;align-items:center}
+#hero h1{font-size:clamp(34px,5vw,52px)}#hero p{font-size:18px;margin:16px 0 22px}#hero svg{width:100%;height:auto;display:block}
+@media(max-width:640px){#hero .in{grid-template-columns:minmax(0,1fr)}#hero svg{order:-1;max-height:300px}#topo a:first-child{margin-right:8px}}
+#agora{background:#8fd6f0;color:#1d1838}#agora .in{display:flex;flex-wrap:wrap;gap:12px;align-items:center;justify-content:space-between}
+</style>
+<nav id="topo" aria-label="Seções"><div class="in"><a href="#inicio">Adoração em família</a><a href="#projetos">Meus projetos</a><a href="#ideias">Ideias prontas</a><a href="#zero">Do zero</a><a href="#familia">Família</a></div></nav>
+<header id="hero" class="band"><div class="in"><div>
+<h1>Monte a noite de estudo e abra na tela para todos participarem</h1>
+<p>Escolha um projeto pronto ou comece do zero. Junte vídeos, imagens, matérias, perguntas e jogos. Depois é só exibir na TV, no computador ou no celular.</p>
+<div class="row"><a class="btn pri" href="#ideias">Ver ideias prontas</a><button class="lin" data-a="novo" style="box-shadow:inset 0 0 0 2px currentColor">Começar em branco</button></div></div>
+<svg viewBox="0 0 640 460" role="img" aria-label="Livro pop-up aberto com montanhas, palmeira, arca sobre as ondas e um grande peixe">
+<circle cx="452" cy="104" r="62" fill="#ff8a70"/><path d="M452 42a62 62 0 0 1 0 124 78 78 0 0 0 0-124z" fill="#f26d52"/>
+<path d="M70 330 190 120q14-20 30 0L350 330z" fill="#b9a2f0"/><path d="M205 108q8 0 15 12L350 330H232z" fill="#9d82e2"/><path d="M161 170 190 120q14-20 30 0l30 49-24 14-19-16-22 18z" fill="#fff"/>
+<path d="M290 330 420 176q12-14 26 0L590 330z" fill="#7d62cf"/><path d="M433 169q7 0 13 7L590 330H462z" fill="#644ab5"/>
+<path d="M60 322q40-34 80-14t84-4 84 2 88-4 84 6 96 12v60H60z" fill="#3fa7d6"/>
+<g><path d="M232 256h176q8 62-36 74H268q-44-12-36-74z" fill="#b5603a"/><path d="M340 256h68q8 62-36 74h-46q22-30 14-74z" fill="#96492a"/><path d="M262 212h116v44H262z" fill="#e39a5f"/><path d="M340 212h38v44h-38z" fill="#c97f47"/><path d="m248 214 72-36 72 36z" fill="#c4301d"/><path d="m320 178 72 36h-52z" fill="#9c2213"/><path d="M278 224h18v16h-18zM311 224h18v16h-18z" fill="#1d1838"/><path d="M240 278h168M246 300h150" stroke="#7d3a1f" stroke-width="3"/></g>
+<path d="M52 340q34-26 68-8t70-2 72 2 72-4 72 6 72-4 60 4 52 0v56H52z" fill="#1f7fb5"/>
+<g><path d="M470 330q8-42 58-42 44 0 58 34l22-20q8 22-4 38l-22 4q-20 24-58 22-46-4-54-36z" fill="#1d4f8f"/><path d="M474 344q30 14 70 8 24-4 38-8-20 24-58 22-38-4-50-22z" fill="#cfe9f7"/><circle cx="500" cy="318" r="5" fill="#fff"/><path d="M528 284q-4-20-20-22M528 284q2-22 20-24" fill="none" stroke="#fff" stroke-width="6" stroke-linecap="round"/></g>
+<g><path d="M112 344q-12-66 6-124l12 2q-12 60 2 122z" fill="#96492a"/><path d="M122 222q-44-34-78 2 40-10 78-2zM122 222q-30-48-72-40 40 10 72 40zM122 222q10-52 54-54-36 18-54 54zM122 222q44-28 74 8-36-14-74-8zM122 222q34 6 40 48-14-30-40-48z" fill="#2f9e5b"/></g>
+<path d="M24 372q150-34 296 16v58Q170 404 14 436z" fill="#1d1838"/><path d="M616 372q-150-34-296 16v58q150-42 306-10z" fill="#1d1838"/>
+<path d="M34 360q146-28 286 22v48Q172 388 26 420z" fill="#fff"/><path d="M606 360q-146-28-286 22v48q148-42 294-10z" fill="#e9e3f8"/>
+<path d="M66 382q112-16 218 14M62 398q112-14 220 14M574 382q-112-16-218 14M578 398q-112-14-220 14" stroke="#a79bd0" stroke-width="4" fill="none" stroke-linecap="round"/>
+</svg></div></header>
+<div id="agora" class="band" style="padding-block:16px" hidden></div>
+
+<style>
+.gr{display:grid;grid-template-columns:repeat(auto-fill,minmax(min(100%,290px),1fr));gap:18px;margin-top:22px}
+.pj{border-radius:18px;padding:20px;color:#1d1838;display:flex;flex-direction:column;gap:10px}
+.pj button{background:#fff;color:#1d1838}.pj button.pri{background:#1d1838;color:#fff}.pj .row{margin-top:auto;padding-top:6px}
+.pj summary{cursor:pointer;font-weight:700;padding:8px 0}.pj ol{margin:0;padding-left:22px;font-size:15px}
+.vaz{background:var(--card);border-radius:18px;padding:26px;margin-top:22px;display:grid;gap:14px;justify-items:start}
+#filtro{margin-top:18px}#filtro input{flex:1 1 220px;width:auto}#filtro button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+#zero{background:var(--card)}#zero .z{background:var(--bg);display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 14px;text-align:left;justify-content:start;align-items:start;padding:18px;border-radius:18px;font-weight:400}#zero .z b{font:600 19px/1.2 Fredoka,sans-serif;display:block;margin-bottom:4px}
+.pes{display:flex;align-items:center;gap:8px;border-radius:99px;padding:4px 6px 4px 16px;color:#1d1838;font-weight:700}.pes button{background:none;color:inherit;min-width:44px;padding:0}
+</style>
+<main>
+<section id="projetos" class="band"><div class="in"><div class="row" style="justify-content:space-between"><h2>Meus projetos</h2><button class="pri" data-a="novo">Novo projeto</button></div><p id="aviso" class="mut" style="margin-top:8px"></p><div id="lista"></div></div></section>
+<section id="ideias" class="band" style="padding-top:0"><div class="in"><h2>Ideias prontas</h2><p class="mut" style="margin-top:8px">Projetos para crianças, adolescentes e casais, cada um com link para um material do jw.org ou da Biblioteca On-line (wol.jw.org). Escolha a idade e o tema, ou busque por uma palavra. Você pode mudar tudo.</p><div id="filtro" class="row"><input id="busca" type="search" placeholder="Buscar tema ou personagem" aria-label="Buscar ideia"><select id="tema" aria-label="Tema" style="flex:0 1 230px;width:auto"></select><span id="faixas" class="row"></span></div><div class="row" style="margin-top:14px;justify-content:space-between"><strong id="conta" role="status"></strong><button data-a="surpresa">Sortear uma ideia</button></div><div id="prontas" class="gr"></div><div class="row" style="justify-content:center;margin-top:24px"><button id="mais" class="pri" data-a="mais">Mostrar mais ideias</button></div></div></section>
+<section id="zero" class="band"><div class="in"><h2>Montar do zero</h2><p class="mut" style="margin-top:8px">Escolha um roteiro só com a estrutura e preencha com o tema da sua família.</p><div id="roteiros" class="gr"></div></div></section>
+<section id="familia" class="band"><div class="in"><h2>Quem participa</h2><p class="mut" style="margin:8px 0 18px">Com os nomes cadastrados, dá para sortear quem responde, distribuir papéis e ver a participação de cada um.</p><div id="pessoas" class="row"></div><form id="fpes" class="row" style="margin-top:16px;max-width:480px"><input id="npes" maxlength="30" placeholder="Nome" aria-label="Nome do participante" style="flex:1 1 180px;width:auto"><button class="pri">Adicionar</button></form></div></section>
+<section id="aplicativo" class="band" style="padding-top:0"><div class="in"><h2>Aplicativo e cópia de segurança</h2><p class="mut" style="margin:8px 0 18px">Os projetos ficam guardados só neste aparelho. Salve uma cópia para não perder nada ou para levar tudo para outro celular, computador ou TV.</p>
+<div class="row"><a class="btn pri sonavegador" href="baixar/adoracao-em-familia.apk" download>Baixar para Android (APK)</a><button class="sonavegador" id="instalar" data-a="instala">Instalar no iPhone ou computador</button><button class="pri" id="voltatv" data-a="voltatv" hidden>Receber do celular</button><button data-a="copia">Salvar cópia</button><label class="btn" style="position:relative">Receber projeto ou cópia<input id="traz" type="file" accept=".json,application/json" style="position:absolute;inset:0;opacity:0;cursor:pointer"></label></div>
+<p class="mut sm sonavegador" style="margin-top:12px">No Android, abra o arquivo baixado e toque em Instalar. Se o celular pedir, permita instalar aplicativos do navegador.</p><p class="mut sm sonavegador" style="margin-top:8px">Na TV com Android (Mi TV Stick, por exemplo), instale o aplicativo Downloader e abra nele: <b>linotj77.github.io/tjfamilia/tv.apk</b></p><div id="comoinst" class="vaz sonavegador" hidden><p><strong>iPhone ou iPad:</strong> abra no Safari, toque em Compartilhar e em Adicionar à Tela de Início.</p><p><strong>Android:</strong> no Chrome, abra o menu de três pontos e toque em Instalar app ou Adicionar à tela inicial.</p><p><strong>Computador:</strong> no Chrome ou Edge, clique no ícone de instalar na barra de endereço.</p></div></div></section>
+</main>
+<footer class="band" style="background:var(--hero);padding-block:26px"><div class="in"><p class="sm">Página pessoal da família, sem vínculo oficial com o jw.org. Os vídeos, matérias e atividades de lá abrem no próprio site:
+<a href="https://www.jw.org/pt/ensinos-biblicos/familia/">Casamento e família</a>, <a href="https://www.jw.org/pt/ensinos-biblicos/criancas/">Crianças</a> e <a href="https://www.jw.org/pt/ensinos-biblicos/fe-em-deus/">Fé em Deus</a>.</p></div></footer>
+</div>
+
+<style>
+#montar .bar{position:sticky;top:0;z-index:5;background:var(--hero);padding:10px max(5vw,16px)}
+#mcols{display:grid;grid-template-columns:minmax(0,1.5fr) minmax(0,1fr);gap:32px;align-items:start}
+#mcols>aside{position:sticky;top:84px;max-height:calc(100dvh - 100px);overflow:auto;background:var(--card);border-radius:18px;padding:18px}
+@media(max-width:860px){#mcols{grid-template-columns:minmax(0,1fr)}#mcols>aside{position:static;max-height:none}}
+#dados{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px;margin-bottom:24px}#dados label:first-child,#dados .full{grid-column:1/-1}label{font-weight:700;font-size:15px;display:grid;gap:5px}
+#mtit{font:600 clamp(24px,3.4vw,34px)/1.15 Fredoka,sans-serif}
+.et{border-radius:16px;margin-bottom:12px;background:var(--card);overflow:clip}.et>.cab{display:flex;gap:10px;align-items:center;padding:12px}.et .abre{flex:1;background:none;justify-content:flex-start;text-align:left;padding:4px;display:block}.et .abre span{display:block;font-weight:400;font-size:14px;color:var(--mut)}
+.et .corpo{display:grid;gap:14px;padding:4px 16px 18px}.mini{min-width:44px;padding:0;background:var(--bg)}
+.lr{display:grid;gap:8px;background:var(--bg);border-radius:12px;padding:12px;margin-bottom:8px}.lr.d{grid-template-columns:1fr 1fr auto}
+.mid{display:flex;gap:10px;flex-wrap:wrap}.mid figure{margin:0;width:140px}.mid img,.mid video{width:100%;height:96px;object-fit:cover;border-radius:10px;background:#1d1838;display:block}.mid button{width:100%;margin-top:4px;background:var(--bg)}
+.tabs{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-bottom:14px}.tabs button{padding:8px 4px;font-size:15px;background:var(--bg)}.tabs button[aria-pressed=true]{background:var(--ink);color:var(--bg)}
+.add{width:100%;justify-content:flex-start;text-align:left;background:var(--bg);margin-bottom:8px;gap:12px;font-size:15px;padding:9px 12px}.add span span{display:block;font-weight:400;color:var(--mut);font-size:14px}
+</style>
+<div id="montar" hidden></div>
+
+<style>
+#exibir{color-scheme:light;min-height:100dvh;display:flex;flex-direction:column;background:var(--f,#ffd23f);color:#1d1838;--card:#fff;--ink:#1d1838;--bg:#fff;--field:#fff;--line:#1d183855;--mut:#3f3862;font-size:clamp(17px,1.5vw,24px)}
+#exibir button,#exibir .btn{font-size:clamp(16px,1.25vw,21px)}#exibir input,#exibir textarea,#exibir select{font-size:clamp(16px,1.25vw,21px)}
+#exibir .bar{display:flex;flex-wrap:wrap;gap:8px;align-items:center;padding:10px max(3vw,16px)}#exibir .bar button,#exibir .bar .btn{background:#ffffffa8}#exibir .bar [aria-pressed=true]{background:#1d1838;color:#fff}
+#vez{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin-left:auto}#exibir #vez button{padding:6px 14px;border-radius:99px}
+#palco{flex:1;padding:clamp(12px,3vh,44px) max(6vw,16px) 40px;max-width:1500px;width:100%;margin:auto;display:grid;gap:clamp(16px,2.4vh,28px);align-content:center}
+#palco h1{font-size:clamp(34px,5.6vw,84px)}#palco h2{font-size:clamp(30px,4.4vw,62px)}#palco p{white-space:pre-line}
+.tag{display:flex;align-items:center;gap:12px;font-weight:700}.tag .ic{background:#fff}
+.cx{background:#fff;border-radius:20px;padding:clamp(16px,2vw,30px);display:grid;gap:14px}.per{font:600 clamp(20px,2.1vw,34px)/1.25 Fredoka,sans-serif}
+.res{display:grid;gap:8px}.res>div{border-radius:14px;padding:10px 14px;display:flex;gap:10px;justify-content:space-between;align-items:start;overflow-wrap:anywhere}.res button{background:none!important;min-height:32px;padding:0 8px}
+.ops{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr));gap:12px}#exibir .ops button{background:#fff;padding:18px;border-radius:16px;font-size:clamp(17px,1.6vw,26px)}#exibir .ops .ok{background:#1b7a43;color:#fff}#exibir .ops .no{background:#1d1838;color:#fff;opacity:.6}#exibir .ops button:disabled{opacity:1}#exibir .ops .no{opacity:.65!important}#exibir .ops .sel{box-shadow:0 0 0 4px #1d1838}
+.duo{display:grid;grid-template-columns:1fr 1fr;gap:12px}.duo>div{display:grid;gap:10px;align-content:start}#exibir .duo button{background:#fff;min-height:60px}#exibir .duo .ok{background:#1d1838;color:#fff;opacity:1}#exibir .duo .sel{box-shadow:0 0 0 4px #1d1838}
+.gal{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,320px),1fr));gap:14px}.gal img,.gal video{width:100%;max-height:62vh;object-fit:contain;border-radius:16px;background:#1d1838;display:block}
+.dica{background:#fff;border-radius:16px;padding:16px 20px;font-weight:700}
+#rel{font:600 clamp(56px,9vw,130px)/1 Fredoka,sans-serif;font-variant-numeric:tabular-nums}
+.chk{display:flex;gap:12px;align-items:center;font-weight:400;font-size:inherit}.chk input{width:28px;min-height:28px;height:28px;flex:none;accent-color:#1d1838}.chk:has(:checked){text-decoration:line-through;opacity:.65}
+#pe{position:sticky;bottom:0;z-index:4;display:grid;grid-template-columns:auto 1fr auto;gap:14px;align-items:center;padding:12px max(3vw,16px);background:#1d1838}#exibir #pe>button{background:#fff;min-width:110px}#pts{display:flex;gap:5px}#exibir #pts button{flex:1;padding:0;min-height:44px;background:none}#pts button::after{content:'';height:8px;width:100%;border-radius:9px;background:#6d6594}#pts .v::after{background:#ffd23f}
+@media(max-width:560px){#exibir #pe>button{min-width:0}.duo{gap:8px}#exibir .duo button{padding:8px;font-size:15px}#vez{margin-left:0}}
+#toast{position:fixed;left:50%;bottom:84px;transform:translateX(-50%);background:#1d1838;color:#fff;box-shadow:0 0 0 2px #fff;border-radius:14px;padding:8px 8px 8px 18px;display:flex;gap:12px;align-items:center;z-index:20;width:max-content;max-width:92vw;min-height:48px}#toast button{background:#ffd23f;color:#1d1838}#toast span{padding-right:10px}
+</style>
+<div id="exibir" hidden></div>
+<style>
+#exibir .bar button.pri{background:#c4301d;color:#fff}
+#exibir.rec{min-height:100vh}#exibir.rec .bar,#exibir.rec #pe,#exibir.rec form,#exibir.rec .row>button,#exibir.rec .res button,#exibir.rec .pri{display:none!important}
+#exibir [data-a=fimtv],#exibir.tv .bar>.btn,#exibir.tv .bar>button{display:none}#exibir.tv .bar>[data-a=fimtv]{display:inline-flex}
+@media(min-width:900px){#exibir.tv{font-size:clamp(22px,2.1vw,40px)}#exibir.tv #palco{max-width:none;padding-inline:7vw}#exibir.tv #palco :is(button,.btn,input,select){font-size:clamp(20px,1.7vw,32px)}#exibir.tv .per{font-size:clamp(28px,2.8vw,54px)}#exibir.tv :is(.bar,#pe){padding-inline:4vw}}
+#dtv{border:0;border-radius:20px;padding:24px;width:min(600px,calc(100vw - 24px));max-height:88dvh;overflow:auto;background:var(--bg);color:var(--ink)}#dtv::backdrop{background:#1d1838b8}
+#dtv details{background:var(--card);border-radius:14px;margin-top:10px;padding:0 16px}#dtv summary{cursor:pointer;font-weight:700;padding:13px 0}#dtv ol{margin:0;padding:0 0 16px 22px}#dtv li{margin-bottom:6px}
+</style>
+<dialog id="dtv" aria-labelledby="ttv"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 id="ttv" style="font-size:26px">Transmitir para a TV</h2><button data-a="fechatv" aria-label="Fechar">✕</button></div>
+<p style="margin-top:10px">Escolha o aparelho que você está usando. Ele e a TV precisam estar no mesmo Wi-Fi.</p>
+<p id="conectatv" style="margin-top:12px"><button data-a="conectatv">Abrir a conexão com a TV</button></p>
+<details name="tv" data-d="android"><summary>Celular ou tablet Android</summary><ol><li>Deslize o dedo do topo da tela para baixo, duas vezes.</li><li>Toque em Transmitir ou Transmitir tela. Nos Samsung, o nome é Smart View.</li><li>Escolha sua TV ou Chromecast.</li><li>Se aparecer a opção de compartilhar um único app, escolha o navegador onde o estudo está aberto. Assim a TV mostra só o estudo.</li><li>Volte para cá, vire o celular de lado e ative o modo TV.</li></ol></details>
+<details name="tv" data-d="ios"><summary>iPhone ou iPad</summary><ol><li>Abra a Central de Controle, deslizando do canto superior direito para baixo.</li><li>Toque em Espelhar Tela, o ícone de dois retângulos.</li><li>Escolha a Apple TV ou uma TV compatível com AirPlay.</li><li>Volte para cá, vire o aparelho de lado e ative o modo TV.</li></ol></details>
+<details name="tv" data-d="pc"><summary>Computador</summary><ol><li>Se o botão Transmitir não encontrar a TV, abra no Chrome o menu de três pontos, depois Transmitir, salvar e compartilhar, e Transmitir.</li><li>Em Fontes, escolha Transmitir guia. Depois escolha a TV. Só esta aba aparece nela, e você pode usar as outras.</li><li>No Windows, também dá para usar as teclas Windows + K. No Mac, use Espelhamento de Tela na Central de Controle.</li><li>Com cabo HDMI, basta ligar o computador à TV e escolher a entrada HDMI.</li><li>Volte para cá e ative o modo TV.</li></ol></details>
+<details name="tv" data-d="cel"><summary>Usar o celular como controle remoto</summary><ol><li>Abra esta página no aparelho ligado à TV, com sua conta, e entre neste projeto.</li><li>Ligue Telas juntas nos dois aparelhos.</li><li>Ao avançar no celular, a TV avança também.</li></ol><p style="padding-bottom:16px"><button data-a="controle" style="background:var(--bg)">Ligar Telas juntas aqui</button></p></details>
+<div class="row" style="margin-top:18px"><button class="pri" data-a="modotv">Ativar modo TV</button><span class="mut sm">Letras maiores e tela cheia</span></div></dialog>
+<dialog id="dtvs" aria-labelledby="ttvs" style="border:0;border-radius:20px;padding:24px;width:min(520px,calc(100vw - 24px));background:var(--bg);color:var(--ink)"><div class="row" style="justify-content:space-between;flex-wrap:nowrap"><h2 id="ttvs" style="font-size:26px">Transmitir para a TV</h2><button data-a="fechatvs" aria-label="Fechar">✕</button></div>
+<p style="margin-top:12px">Na TV, deixe aberto o aplicativo Adoração em família.</p><p id="tvst" role="status" style="font-weight:700;margin:14px 0 10px"></p><div id="tvs" style="display:grid;gap:10px"></div><p id="tvrep" style="margin-top:10px" hidden><button data-a="tvdenovo">Procurar de novo</button></p>
+<label for="ipt" style="margin-top:20px">Ou digite o número que aparece na TV</label><div class="row" style="flex-wrap:nowrap;margin-top:6px"><input id="ipt" inputmode="decimal" placeholder="192.168.0.10" autocomplete="off"><button data-a="tvip" style="flex:none">Conectar</button></div>
+<p class="mut sm" style="margin-top:18px">Para instalar na TV, abra nela o endereço linotj77.github.io/tjfamilia/tv.apk com o aplicativo Downloader.</p><p style="margin-top:10px"><button class="lin" data-a="outras">Outras formas</button></p></dialog>
+<div id="toast" role="status" hidden></div>
+<script src="android/antigo.js"></script><script src="receptor/aparelho.js"></script>
+<script src="receptor/dados.js"></script>
+<script src="receptor/app.js"></script>
+</body></html>

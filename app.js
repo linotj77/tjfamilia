@@ -7,7 +7,7 @@ const clone = o => JSON.parse(JSON.stringify(o));
 const href = u => /^https:\/\//.test(u || '') ? esc(u) : '';
 const ico = t => `<span class="ic" style="background:${T[t].c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${T[t].i}"/></svg></span>`;
 // Aba do estudo: ?estudo=1 divide os dados com o site; ?estudo=app recebe o projeto do aplicativo Android no próprio endereço; ?estudo=tv é a tela que aparece na TV.
-const ESTUDO = new URLSearchParams(location.search).get('estudo'), PRE = ESTUDO === 'app' ? 'af:est:' : ESTUDO === 'tv' ? 'af:tv:' : 'af:', SITE = 'https://linotj77.github.io/tjfamilia/';
+const ESTUDO = window.RECEPTOR ? 'tv' : new URLSearchParams(location.search).get('estudo'), PRE = ESTUDO === 'app' ? 'af:est:' : ESTUDO === 'tv' ? 'af:tv:' : 'af:', SITE = 'https://linotj77.github.io/tjfamilia/';
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(PRE + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(PRE + k, JSON.stringify(v)); return true; } catch { return false; } } };
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dataBR = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s.split('-').reverse().join('/') : '';
@@ -262,6 +262,7 @@ const transmitir = () => db?.doc('estado/aovivo').set({ id: rota.id, passo, em: 
 function mostrar() {
   const m = location.hash.match(/^#(montar|exibir)-([a-z0-9]+)$/), v = m ? m[1] : 'casa';
   if (ESTUDO === 'tv' && NAT && !projetos.has(m?.[2])) { espera(); return; }
+  if (window.RECEPTOR && !projetos.has(m?.[2])) { $('#exibir').style.setProperty('--f', COR.sol); $('#exibir').innerHTML = '<main id="palco"><h1>Adoração em família</h1><p class="per">Recebendo o estudo…</p></main>'; return; }
   if (ESTUDO && v !== 'exibir') { location.replace('./'); return; }
   if (rota.v !== v || rota.id !== m?.[2]) { pararCron(); if (v === 'exibir' && rota.id !== m[2]) { passo = 0; G = {}; } if (v === 'montar' && rota.id !== m[2]) abertas = new Set(); if (v !== 'exibir') { juntos = tv = false; $('#dtv').close?.(); } }
   if (NAT) { NAT.telaLigada(v === 'exibir'); if (v !== 'exibir' && telaCheia) { telaCheia = false; NAT.telaCheia(false); } }
@@ -363,6 +364,25 @@ async function mandar(o) { // cada mensagem tem limite de tamanho, então vai em
 }
 let tEsp; function espelhar() { if (!conexao) return; clearTimeout(tEsp); tEsp = setTimeout(() => mandar({ passo, G, resp, familia, quemSou }), 40); }
 async function mandarMidia() { for (const s of P()?.s || []) for (const m of s.midia || []) { const b = await assets?.ler(m.id); if (b && conexao) await mandar({ m: m.id, d: await paraTexto(b) }); } }
+// Google Cast: funciona no Chrome do Android e do computador quando há um código em cast.js
+const CANAL = 'urn:x-cast:br.adoracaoemfamilia'; let castOk = false;
+if (window.CAST_ID && !NAT && ESTUDO !== 'tv') {
+  window.__onGCastApiAvailable = ok => {
+    if (!ok) return; const x = cast.framework.CastContext.getInstance();
+    x.setOptions({ receiverApplicationId: window.CAST_ID, autoJoinPolicy: chrome.cast.AutoJoinPolicy.PAGE_SCOPED });
+    x.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, e => { if (e.sessionState === 'SESSION_ENDED' && conexao?.cast) { conexao.state = 'closed'; conexao = null; if (rota.v === 'exibir') exibir(); toast('Transmissão encerrada'); } });
+    castOk = true;
+  };
+  const s = document.createElement('script'); s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; document.head.append(s);
+}
+async function buscarCast() {
+  const x = cast.framework.CastContext.getInstance();
+  try {
+    await x.requestSession(); const s = x.getCurrentSession(); if (!s) throw 'cancel';
+    conexao = { nat: true, cast: true, state: 'connected', send: t => s.sendMessage(CANAL, { x: t }).catch(e => console.warn(e)), terminate: () => x.endCurrentSession(true) };
+    exibir(); toast('O estudo está na TV. Use esta aba como controle.');
+  } catch (e) { console.warn(e); toast(e === 'cancel' ? 'Nenhuma TV foi escolhida.' : e === 'receiver_unavailable' ? 'Nenhuma TV encontrada neste Wi-Fi.' : 'Não consegui abrir o estudo na TV.', 'Outras formas', guiaTv); }
+}
 async function buscarTv() {
   const p = P(); toast('Procurando TVs…');
   try {
@@ -418,6 +438,10 @@ function telaDaTv() {
   };
   let vezDe = Promise.resolve(); const junta = texto => { try { const { n, i, q, t } = JSON.parse(texto), l = partes[n] ||= []; l[i] = t; if (l.filter(x => x != null).length === q) { delete partes[n]; const o = JSON.parse(l.join('')); vezDe = vezDe.then(() => chegou(o)).catch(x => console.warn(x)); } } catch (x) { console.warn(x); } };
   if (NAT) { window.tvChegou = () => { for (let l; (l = NAT.tvProxima());) junta(l); }; window.tvSaiu = () => { vezDe = vezDe.then(espera); }; window.tvChegou(); return; }
+  if (window.RECEPTOR) { // aplicativo receptor do Google Cast, aberto dentro da TV
+    const x = cast.framework.CastReceiverContext.getInstance(); x.addCustomMessageListener(CANAL, e => junta(e.data.x));
+    const o = new cast.framework.CastReceiverOptions(); o.disableIdleTimeout = true; x.start(o); return;
+  }
   const liga = c => { c.onmessage = e => junta(e.data); const oi = () => c.send('pronto'); c.state === 'connected' ? oi() : c.onconnect = oi; };
   navigator.presentation?.receiver?.connectionList.then(l => { l.connections.forEach(liga); l.onconnectionavailable = e => liga(e.connection); });
 }
@@ -471,6 +495,7 @@ const A = {
     const u = navigator.userAgent;
     if (conexao) { conexao.terminate(); return; }
     if (NAT) { procurar(); return; }
+    if (castOk) { buscarCast(); return; }
     if (/Android/.test(u) && ESTUDO === 'app') { location.href = 'adoracaofamilia://tv#' + rota.id; toast('A lista de TVs abre no aplicativo', 'Outras formas', guiaTv); return; }
     if (/Android|iPhone|iPad/.test(u) || !window.PresentationRequest) { guiaTv(); return; }
     buscarTv();
