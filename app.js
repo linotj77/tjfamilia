@@ -1,0 +1,405 @@
+{
+const $ = s => document.querySelector(s), $$ = s => [...document.querySelectorAll(s)];
+const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid = () => Math.random().toString(36).slice(2, 10);
+const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.random() * i-- | 0; [a[i], a[j]] = [a[j], a[i]]; } return a; };
+const clone = o => JSON.parse(JSON.stringify(o));
+const href = u => /^https:\/\//.test(u || '') ? esc(u) : '';
+const ico = t => `<span class="ic" style="background:${T[t].c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${T[t].i}"/></svg></span>`;
+const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem('af:' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('af:' + k, JSON.stringify(v)); return true; } catch { return false; } } };
+const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
+const dataBR = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s.split('-').reverse().join('/') : '';
+
+/* ---------- estado ---------- */
+const EU = uid();
+let db = null, assets = null, local = false, carregou = false, famOk = false;
+const projetos = new Map(); const sujos = new Set();
+let familia = { nome: '', pessoas: [] }, aovivo = null;
+let resp = [], respDe = null, pararResp = null;
+let rota = { v: 'casa' }, passo = 0, abertas = new Set(), aba = 'branco', buscaMat = '', faixa = 'Todas', temaF = '', quantas = 24;
+let D = {}, G = {}, quemSou = ls.get('eu', ''), juntos = false, tv = false, relogio = null;
+let pronto; const conectado = new Promise(r => pronto = r);
+
+let tToast;
+function toast(m, rot, fn) {
+  const t = $('#toast'); t.innerHTML = '<span></span>'; t.firstChild.textContent = m;
+  if (rot) { const b = document.createElement('button'); b.textContent = rot; b.onclick = () => { t.hidden = true; fn(); }; t.append(b); }
+  t.hidden = false; clearTimeout(tToast); tToast = setTimeout(() => t.hidden = true, rot ? 9000 : 4000);
+}
+const falhou = e => { console.warn(e); toast('Não foi possível salvar. Confira a conexão e se você tem permissão para editar.'); };
+
+/* ---------- gravação ---------- */
+const fila = {}, tempo = {};
+function salvar(id, ja) { sujos.add(id); marca('Salvando…'); clearTimeout(tempo[id]); tempo[id] = setTimeout(() => gravar(id), ja ? 0 : 700); }
+function gravar(id) {
+  fila[id] = (fila[id] || Promise.resolve()).then(async () => {
+    await conectado; const p = projetos.get(id); if (!p || !sujos.has(id)) return;
+    sujos.delete(id); p.em = Date.now(); p.por = EU;
+    try {
+      if (local) { if (!ls.set('projetos', [...projetos.values()])) throw 'cheio'; }
+      else await db.doc('projetos/' + id).set(clone(p));
+      if (!sujos.has(id)) marca('Salvo');
+    } catch (e) { sujos.add(id); marca('Não salvo'); falhou(e); }
+  });
+}
+const marca = m => { const e = $('#salvo'); if (e) e.textContent = m; };
+async function salvarFamilia() { try { local ? ls.set('familia', familia) : await db.doc('familia/dados').set(clone(familia)); } catch (e) { falhou(e); } }
+async function guardarResp(id, d) {
+  const p = respDe, novo = { ...d, em: Date.now() };
+  await conectado;
+  try {
+    if (local) { resp = resp.filter(r => r.id !== id).concat({ id, ...novo }); ls.set('resp:' + p, resp); pintarResp(); }
+    else await db.doc(`projetos/${p}/respostas/${id}`).set(novo);
+    return true;
+  } catch (e) { falhou(e); return false; }
+}
+async function tirarResp(id) {
+  try { if (local) { resp = resp.filter(r => r.id !== id); ls.set('resp:' + respDe, resp); pintarResp(); } else await db.doc(`projetos/${respDe}/respostas/${id}`).delete(); } catch (e) { falhou(e); }
+}
+function ouvirResp(id) {
+  if (respDe === id) return; pararResp?.(); pararResp = null; respDe = id; resp = [];
+  conectado.then(() => {
+    if (respDe !== id) return;
+    if (local) { resp = ls.get('resp:' + id, []); pintarResp(); return; }
+    pararResp = db.collection(`projetos/${id}/respostas`).onSnapshot(s => { resp = s.docs.map(d => ({ id: d.id, ...d.data() })).sort((a, b) => a.em - b.em); pintarResp(); }, () => {});
+  });
+}
+async function conectar() {
+  const lim = setTimeout(() => { if (!carregou) $('#aviso').textContent = 'A conexão está demorando. O que você criar será salvo assim que ela voltar.'; }, 10000);
+  try { db = await window.claude?.use?.('db') ?? null; } catch { db = null; }
+  if (!db) {
+    clearTimeout(lim); local = true; assets = window.midiaLocal || null; if (assets) await assets.pronto; carregou = famOk = true;
+    ls.get('projetos', []).forEach(p => { if (!projetos.has(p.id)) projetos.set(p.id, p); });
+    familia = ls.get('familia', familia);
+    $('#aviso').textContent = 'Tudo fica salvo neste aparelho. Faça uma cópia de segurança de vez em quando.';
+    pronto(); tudo(); return;
+  }
+  pronto();
+  db.collection('projetos').onSnapshot(s => {
+    clearTimeout(lim); const vivos = new Set(); let mudou = false;
+    s.docs.forEach(d => { vivos.add(d.id); const n = d.data(), a = projetos.get(d.id); if (sujos.has(d.id)) return; if (!a || (n.por !== EU && n.em !== a.em)) { projetos.set(d.id, clone(n)); if (rota.id === d.id) mudou = true; } });
+    if (!s.metadata?.fromCache) { for (const id of [...projetos.keys()]) if (!vivos.has(id) && !sujos.has(id) && projetos.get(id).em) { projetos.delete(id); if (rota.id === id) mudou = true; } carregou = true; $('#aviso').textContent = ''; }
+    casa(); if (mudou || !$('#' + rota.v)?.childElementCount) { if (!/INPUT|TEXTAREA/.test(document.activeElement?.tagName)) mostrar(); }
+  }, () => { clearTimeout(lim); carregou = true; $('#aviso').textContent = 'Não foi possível carregar os projetos agora. Recarregue a página para tentar de novo.'; casa(); mostrar(); });
+  db.doc('familia/dados').onSnapshot(s => { if (s.exists) familia = clone(s.data()); if (!s.metadata?.fromCache) famOk = true; pessoas(); if (rota.v === 'exibir') vez(); }, () => {});
+  db.doc('estado/aovivo').onSnapshot(s => {
+    aovivo = s.exists ? s.data() : null; faixaAgora();
+    if (juntos && aovivo && aovivo.por !== EU && rota.v === 'exibir' && aovivo.id === rota.id && aovivo.passo !== passo) { passo = aovivo.passo; exibir(); }
+  }, () => {});
+  try { assets = await window.claude.use('assets'); } catch { assets = null; }
+  if (rota.v === 'montar') montar();
+}
+
+/* ---------- textos bíblicos ---------- */
+const semAc = s => s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toLowerCase().trim();
+function refs(txt) {
+  let livro = 0; const n = (x, k) => String(x).padStart(k, '0');
+  return (txt || '').split(';').map(s => s.trim()).filter(Boolean).map(r => {
+    const m = r.match(/^((?:[1-3]\s*)?[^\d]*?)\s*(\d+)(?:\s*:\s*(\d+))?(?:(\s*[-–]\s*)(\d+)(?!\s*:))?/); if (!m) return { r };
+    if (m[1].trim()) { let a = semAc(m[1]).replace(/^(\d)\s*/, '$1 '); if (a === 'salmo') a = 'salmos'; if (a === 'revelacao') a = 'apocalipse'; livro = LIVROS.indexOf(a) + 1; }
+    if (!livro) return { r };
+    const c = n(livro, 2) + n(m[2], 3); let u = c + n(m[3] || 1, 3); if (m[3] && m[5]) u += '-' + c + n(m[5], 3);
+    return { r, u: 'https://www.jw.org/finder?wtlocale=T&bible=' + u };
+  });
+}
+
+/* ---------- criar projetos ---------- */
+const etapa = s => ({ id: uid(), min: 5, ...clone(s), itens: s.itens ? clone(s.itens) : [] });
+function criar(m) {
+  const p = { id: uid(), tit: m.tit, tema: m.tema || '', data: '', cor: m.cor || CORES[Math.random() * 6 | 0], s: m.s.map(etapa) };
+  projetos.set(p.id, p); salvar(p.id, true); return p.id;
+}
+const total = p => p.s.reduce((a, s) => a + (+s.min || 0), 0);
+
+/* ---------- página inicial ---------- */
+const cartao = (p, b) => `<article class="pj" style="background:${esc(p.cor)}"><h3>${esc(p.tit)}</h3><p class="sm">${[p.tema, p.faixa, dataBR(p.data), total(p) + ' min'].filter(Boolean).map(esc).join(', ')}</p>${p.desc ? `<p>${esc(p.desc)}</p>` : ''}${p.s.length ? `<details><summary>${p.s.length} etapas</summary><ol>${p.s.map(s => `<li>${esc(s.tit)}</li>`).join('')}</ol></details>` : '<p>Ainda sem etapas</p>'}<div class="row">${b}</div></article>`;
+function casa() {
+  const l = [...projetos.values()].sort((a, b) => (b.em || 9e15) - (a.em || 9e15));
+  $('#lista').innerHTML = l.length ? `<div class="gr">${l.map(p => cartao(p, `<a class="btn" style="background:#1d1838;color:#fff" href="#exibir-${esc(p.id)}">Exibir</a><a class="btn" style="background:#fff;color:#1d1838" href="#montar-${esc(p.id)}">Editar</a>`)).join('')}</div>`
+    : `<div class="vaz"><h3>${carregou ? 'Nenhum projeto ainda' : 'Carregando projetos…'}</h3><p>Use uma ideia pronta como ponto de partida ou monte o seu do zero. Ele aparece aqui para exibir ou editar quando quiser.</p><a class="btn pri" href="#ideias">Escolher uma ideia</a></div>`;
+}
+let listaIdeias = [];
+function ideias() {
+  const b = semAc($('#busca').value);
+  $('#faixas').innerHTML = ['Todas', 'Crianças', 'Adolescentes', 'Casais', 'Família toda'].map(f => `<button data-a="faixa" data-v="${f}" aria-pressed="${f === faixa}">${f}</button>`).join('');
+  const l = PRONTAS.filter(p => (faixa === 'Todas' || p.faixa === faixa || (p.faixa === 'Todos' && faixa === 'Família toda')) && (!temaF || p.tema === temaF) && semAc(p.tit + p.tema + p.desc).includes(b));
+  $('#conta').textContent = l.length === 1 ? '1 ideia' : l.length + ' ideias';
+  $('#mais').hidden = l.length <= quantas; listaIdeias = l;
+  $('#prontas').innerHTML = l.slice(0, quantas).map(p => cartao({ ...p, faixa: p.faixa === 'Todos' ? 'Todas as idades' : p.faixa }, `<button class="pri" data-a="usar" data-v="${p.k}" data-ir="exibir">Exibir já</button><button data-a="usar" data-v="${p.k}" data-ir="montar">Personalizar</button>`)).join('') || '<p>Nenhuma ideia encontrada. Tente outra palavra.</p>';
+}
+function roteiros() { $('#roteiros').innerHTML = ROTEIROS.map((r, i) => `<button class="z" data-a="roteiro" data-v="${i}">${ico(r.t)}<span><b>${r.tit}</b>${r.d}</span></button>`).join(''); }
+function pessoas() { $('#pessoas').innerHTML = familia.pessoas.map(p => `<span class="pes" style="background:${esc(p.cor)}">${esc(p.nome)}<button data-a="tirapes" data-v="${esc(p.id)}" aria-label="Remover ${esc(p.nome)}">✕</button></span>`).join('') || '<p class="mut">Nenhum nome cadastrado.</p>'; }
+function faixaAgora() {
+  const e = $('#agora'), p = aovivo && aovivo.por !== EU && Date.now() - aovivo.em < 108e5 && projetos.get(aovivo.id); e.hidden = !p;
+  if (p) e.innerHTML = `<div class="in" style="width:100%"><strong>Em andamento agora: ${esc(p.tit)}</strong><button data-a="entrar" style="background:#1d1838;color:#fff">Participar</button></div>`;
+}
+function addPessoa(nome) {
+  nome = nome.trim(); if (!nome) return false; if (!famOk) { toast('Ainda conectando. Tente em alguns segundos.'); return false; }
+  const p = { id: uid(), nome, cor: CORES[familia.pessoas.length % 6] }; familia.pessoas.push(p); salvarFamilia(); pessoas(); return p;
+}
+
+/* ---------- montar ---------- */
+function campo(s, i, [k, tipo, rot, dica]) {
+  const id = `c-${s.id}-${k}`, at = `id="${id}" data-i="${i}" data-k="${k}" data-tipo="${tipo}"`, ph = dica ? ` placeholder="${esc(dica)}"` : '';
+  if (tipo === 'text' || tipo === 'url' || tipo === 'number') return `<label>${rot}<input ${at}${ph} type="${tipo === 'text' ? 'text' : tipo}" ${tipo === 'number' ? 'min="0" max="180"' : ''} value="${esc(s[k] ?? '')}"></label>`;
+  if (tipo === 'area') return `<label>${rot}<textarea ${at}${ph}>${esc(s[k])}</textarea></label>`;
+  if (tipo === 'lines') return `<label>${rot}<textarea ${at}${ph}>${esc((s[k] || []).join('\n'))}</textarea>${dica ? `<span class="mut sm" style="font-weight:400">${dica}</span>` : ''}</label>`;
+  if (tipo === 'quiz' || tipo === 'pares') {
+    const cs = tipo === 'quiz' ? [['p', 'Pergunta'], ['a', 'Resposta certa'], ['b', 'Resposta errada'], ['c', 'Outra resposta errada']] : [['a', 'Um lado'], ['b', 'O par']];
+    return `<div><strong>${rot}</strong><div style="margin-top:8px">${(s.itens || []).map((r, n) => `<div class="lr ${tipo === 'pares' ? 'd' : ''}">${cs.map(([c, l]) => `<input id="${id}-${n}-${c}" data-i="${i}" data-k="itens" data-n="${n}" data-c="${c}" data-tipo="linha" placeholder="${l}" aria-label="${l}" value="${esc(r[c])}">`).join('')}<button class="lin" data-a="tiralin" data-i="${i}" data-n="${n}" aria-label="Remover linha">${tipo === 'quiz' ? 'Remover pergunta' : '✕'}</button></div>`).join('')}</div><button style="background:var(--bg)" data-a="addlin" data-i="${i}">${tipo === 'quiz' ? 'Adicionar pergunta' : 'Adicionar par'}</button></div>`;
+  }
+  const m = s.midia || [];
+  return `<div><strong>${rot}</strong><div class="mid" style="margin:8px 0">${m.map((x, n) => `<figure>${midia(x, 0)}<button data-a="tiramid" data-i="${i}" data-n="${n}">Remover</button></figure>`).join('')}</div>${assets ? `<label class="btn" style="background:var(--bg);width:max-content;max-width:100%">Enviar ${tipo === 'video' ? 'vídeo' : 'imagens'}<input type="file" class="arq" data-i="${i}" accept="${tipo}/*" ${tipo === 'video' ? '' : 'multiple'} style="position:absolute;opacity:0;width:1px;height:1px;min-height:0"></label>` : '<p class="mut sm">Este navegador não permite guardar arquivos.</p>'}</div>`.replace('accept="imagem/*"', 'accept="image/*"');
+}
+const midia = (x, ctl = 1) => x.tipo === 'video' ? `<video src="${esc(window.midiaLocal?.url(x.id))}" ${ctl ? 'controls' : ''} playsinline preload="metadata"></video>` : `<img src="${esc(window.midiaLocal?.url(x.id))}" alt="${esc(x.nome || 'Imagem do projeto')}">`;
+function painel() {
+  if (aba === 'branco') return Object.entries(T).map(([k, t]) => `<button class="add" data-a="addet" data-v="${k}">${ico(k)}<span>${t.n}<span>${t.d}</span></span></button>`).join('');
+  const b = semAc(buscaMat), item = (o, a, i, sub) => `<button class="add" data-a="${a}" data-v="${i}">${ico(o.t)}<span>${esc(o.tit)}<span>${sub}</span></span></button>`;
+  const cx = `<input id="bmat" type="search" placeholder="Buscar" aria-label="Buscar" value="${esc(buscaMat)}" style="margin-bottom:12px"><div id="rmat">`;
+  if (aba === 'banco') return cx + (BANCO.map((o, i) => semAc(o.tit + T[o.t].n + (o.texto || '')).includes(b) ? item(o, 'addban', i, esc(o.texto || T[o.t].n)) : '').join('') || 'Nada encontrado.') + '</div>';
+  let cat = ''; return cx + (L.map((o, i) => { if (!semAc(o.tit + ' ' + o.cat).includes(b)) return ''; const h = o.cat !== cat ? `<h3 style="font-size:17px;margin:14px 0 8px">${o.cat}</h3>` : ''; cat = o.cat; return h + item(o, 'addjw', i, T[o.t].n); }).join('') || 'Nada encontrado.') + '</div>';
+}
+function montar() {
+  const p = projetos.get(rota.id), e = $('#montar'); if (!p) { e.innerHTML = falta(); return; }
+  const y = scrollY, foco = document.activeElement?.id;
+  e.innerHTML = `<div class="bar"><div class="row"><a class="btn" style="background:var(--bg)" href="#projetos">Voltar</a><span id="salvo" class="sm" role="status">${sujos.has(p.id) ? 'Salvando…' : 'Salvo'}</span><a class="btn pri" style="margin-left:auto" href="#exibir-${esc(p.id)}">Exibir</a></div></div>
+<div class="band" style="padding-top:26px"><div class="in" id="mcols"><div><div id="dados"><label>Título do projeto<input id="mtit" data-p="tit" value="${esc(p.tit)}"></label><label>Tema<input id="mtema" data-p="tema" value="${esc(p.tema)}"></label><label>Data<input id="mdata" type="date" data-p="data" value="${esc(p.data)}"></label></div>
+<div class="row" style="justify-content:space-between;margin-bottom:14px"><h2 style="font-size:28px">Etapas</h2><span class="mut" id="tot">${p.s.length} etapas, ${total(p)} min</span></div>
+<div>${p.s.map((s, i) => { const ab = abertas.has(s.id), t = T[s.t]; return `<section class="et" id="e-${s.id}"><div class="cab">${ico(s.t)}<button class="abre" data-a="abre" data-v="${s.id}" aria-expanded="${ab}"><b>${esc(s.tit)}</b><span>${t.n}, ${+s.min || 0} min${s.quem && nome(s.quem) ? ', com ' + esc(nome(s.quem)) : ''}</span></button><button class="mini" data-a="sobe" data-i="${i}" ${i ? '' : 'disabled'} aria-label="Mover para cima">↑</button><button class="mini" data-a="desce" data-i="${i}" ${i < p.s.length - 1 ? '' : 'disabled'} aria-label="Mover para baixo">↓</button></div>${ab ? `<div class="corpo"><label>Título da etapa<input id="c-${s.id}-tit" data-i="${i}" data-k="tit" data-tipo="text" value="${esc(s.tit)}"></label><div class="lr d" style="grid-template-columns:1fr 1fr;background:none;padding:0;margin:0"><label>Duração (min)<input id="c-${s.id}-min" type="number" min="0" max="180" data-i="${i}" data-k="min" data-tipo="number" value="${+s.min || 0}"></label><label>Quem conduz<select id="c-${s.id}-quem" data-i="${i}" data-k="quem" data-tipo="text"><option value="">Todos</option>${familia.pessoas.map(x => `<option value="${esc(x.id)}" ${x.id === s.quem ? 'selected' : ''}>${esc(x.nome)}</option>`).join('')}</select></label></div>${t.f.map(f => campo(s, i, f)).join('')}<div class="row"><button class="lin" data-a="dupet" data-i="${i}">Duplicar etapa</button><button class="lin" data-a="tiraet" data-i="${i}">Remover etapa</button></div></div>` : ''}</section>`; }).join('') || '<div class="vaz" style="margin:0"><h3>Comece adicionando uma etapa</h3><p>Escolha no painel: etapas em branco, atividades prontas ou materiais do jw.org.</p></div>'}</div>
+<div class="row" style="margin-top:26px"><button class="lin" data-a="enviaproj">Enviar projeto</button><button class="lin" data-a="dup">Duplicar projeto</button><button class="lin" data-a="apaga">Excluir projeto</button></div></div>
+<aside aria-label="Adicionar etapa"><h3 style="margin-bottom:12px">Adicionar etapa</h3><div class="tabs">${[['branco', 'Em branco'], ['banco', 'Atividades'], ['jw', 'jw.org']].map(([k, n]) => `<button data-a="aba" data-v="${k}" aria-pressed="${aba === k}">${n}</button>`).join('')}</div><div id="pn">${painel()}</div></aside></div></div>`;
+  scrollTo(0, y); if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
+}
+const falta = () => `<div class="band"><h2>${carregou ? 'Projeto não encontrado' : 'Carregando…'}</h2><p style="margin:14px 0">${carregou ? 'Ele pode ter sido excluído.' : ''}</p><a class="btn pri" href="#projetos">Ver projetos</a></div>`;
+function inserir(o) {
+  const p = projetos.get(rota.id), s = etapa(o), f = p.s.length > 1 && p.s.at(-1).t === 'oracao'; p.s.splice(p.s.length - (f ? 1 : 0), 0, s); abertas = new Set([s.id]); salvar(p.id); montar();
+  const el = document.getElementById('e-' + s.id); el.scrollIntoView({ block: 'center' }); toast(f ? 'Etapa adicionada antes da oração final' : 'Etapa adicionada');
+}
+async function reduzir(f) {
+  if (!/^image\/(jpeg|png|webp)$/.test(f.type) || f.size < 7e5) return f;
+  try { const b = await createImageBitmap(f), k = Math.min(1, 1800 / Math.max(b.width, b.height)), c = document.createElement('canvas'); c.width = b.width * k; c.height = b.height * k; c.getContext('2d').drawImage(b, 0, 0, c.width, c.height); return await new Promise(r => c.toBlob(x => r(x || f), f.type === 'image/png' ? 'image/webp' : 'image/jpeg', .86)); } catch { return f; }
+}
+async function enviar(inp) {
+  const p = projetos.get(rota.id), s = p.s[+inp.dataset.i], fs = [...inp.files];
+  for (const f of fs) {
+    if (f.size > 32 * 1048576 && !f.type.startsWith('image/')) { toast('Este vídeo passa de 32 MB. Use uma versão menor ou cole o link.'); continue; }
+    toast('Enviando ' + f.name + '…');
+    try { const a = await assets.upload(await reduzir(f)); (s.midia ||= []).push({ id: a.id, tipo: f.type.startsWith('video/') ? 'video' : 'imagem', nome: f.name }); salvar(p.id); toast('Arquivo adicionado'); }
+    catch (e) { toast(e?.message || 'O envio falhou. Tente de novo.'); }
+  }
+  if (rota.v === 'montar') montar();
+}
+
+/* ---------- exibir ---------- */
+const nome = id => familia.pessoas.find(p => p.id === id)?.nome || '';
+const cor = id => familia.pessoas.find(p => p.id === id)?.cor || '#e9e3f8';
+const sorteia = () => familia.pessoas[Math.random() * familia.pessoas.length | 0];
+function vez() { const e = $('#vez'); if (e) e.innerHTML = familia.pessoas.length ? `<span class="sm">Respondendo:</span>` + familia.pessoas.map(p => `<button data-a="eu" data-v="${esc(p.id)}" aria-pressed="${p.id === quemSou}">${esc(p.nome)}</button>`).join('') : `<form id="fvez" class="row"><input id="nvez" maxlength="30" placeholder="Seu nome" aria-label="Seu nome" style="width:150px"><button>Entrar</button></form>`; }
+const pergs = s => (s.perg || []).filter(x => x.trim()).map((x, n) => { const k = s.id + '_' + n; return `<div class="cx"><div class="row" style="justify-content:space-between"><p class="per">${esc(x)}</p>${familia.pessoas.length > 1 ? `<button data-a="sorteio" data-v="${k}" class="lin">Sortear quem responde</button>` : ''}</div><p id="s-${k}" style="font-weight:700" role="status"></p><div class="res" data-res="${k}"></div><form class="row" data-form="${k}"><input id="r-${k}" data-d="${k}" placeholder="Escreva uma resposta" aria-label="Resposta" value="${esc(D[k])}" style="flex:1 1 220px;width:auto"><button class="pri">Responder</button></form></div>`; }).join('');
+const lig = (s, r) => href(s.url) ? `<div><a class="btn pri" href="${href(s.url)}" target="_blank" rel="noopener">${r}</a></div>` : '';
+const bibl = s => { const l = refs(s.ref); return l.length ? `<div class="row">${l.map(x => x.u ? `<a class="btn" style="background:#fff" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.r)}</a>` : `<span class="btn" style="background:#fff">${esc(x.r)}</span>`).join('')}</div>` : ''; };
+const gal = s => s.midia?.length ? `<div class="gal">${s.midia.map(x => midia(x)).join('')}</div>` : '';
+const mmss = n => `${n / 60 | 0}:${String(n % 60).padStart(2, '0')}`;
+
+const JOGO = {
+  quiz(s) {
+    const it = s.itens.filter(x => x.p && x.a); if (!it.length) return '';
+    const g = G[s.id] ||= { n: 0, o: it.map(x => mix([x.a, x.b, x.c].filter(Boolean))), r: null }; if (g.o.length !== it.length) { delete G[s.id]; return JOGO.quiz(s); }
+    if (g.n >= it.length) return `<div class="cx"><p class="per">Fim do quiz!</p><div class="res" data-placar="${s.id}"></div><div><button data-a="zera" data-v="${s.id}">Jogar de novo</button></div></div>`;
+    const x = it[g.n]; return `<p>Pergunta ${g.n + 1} de ${it.length}</p><div class="cx"><p class="per">${esc(x.p)}</p></div><div class="ops">${g.o[g.n].map((o, i) => `<button data-a="opcao" data-s="${s.id}" data-n="${i}" class="${g.r == null ? '' : o === x.a ? 'ok' : i === g.r ? 'no' : ''}" ${g.r == null ? '' : 'disabled'}>${esc(o)}</button>`).join('')}</div>${g.r == null ? '' : `<div class="row"><p style="font-weight:700">${g.o[g.n][g.r] === x.a ? 'Isso mesmo!' : 'A resposta certa é: ' + esc(x.a)}</p><button class="pri" data-a="proxq" data-v="${s.id}">Próxima</button><button data-a="denovo" data-v="${s.id}">Outra pessoa responde</button></div>`}`;
+  },
+  quem(s) { const d = (s.dicas || []).filter(Boolean), g = G[s.id] ||= { n: 1, r: 0 }; return `<div class="res">${d.slice(0, g.n).map(x => `<p class="dica">${esc(x)}</p>`).join('')}</div>${g.r ? `<div class="cx"><h1>${esc(s.resp)}</h1></div>${bibl(s)}` : `<div class="row">${g.n < d.length ? `<button data-a="dica" data-v="${s.id}">Mais uma dica</button>` : ''}<button class="pri" data-a="revela" data-v="${s.id}">Mostrar resposta</button></div>`}`; },
+  pares(s) {
+    const it = s.itens.filter(x => x.a && x.b), g = G[s.id] ||= { a: mix(it.map((_, i) => i)), b: mix(it.map((_, i) => i)), ok: [], sel: null }; if (g.a.length !== it.length) { delete G[s.id]; return JOGO.pares(s); }
+    const col = l => `<div>${g[l].map(i => `<button data-a="par" data-s="${s.id}" data-l="${l}" data-n="${i}" class="${g.ok.includes(i) ? 'ok' : g.sel && g.sel[0] === l && g.sel[1] === i ? 'sel' : ''}" ${g.ok.includes(i) ? 'disabled' : ''}>${g.ok.includes(i) ? (g.ok.indexOf(i) + 1) + '. ' : ''}${esc(it[i][l])}</button>`).join('')}</div>`;
+    return it.length ? `<div class="duo">${col('a')}${col('b')}</div>${g.ok.length === it.length ? `<div class="row"><p class="per">Todos os pares certos!</p><button data-a="zera" data-v="${s.id}">Jogar de novo</button></div>` : ''}` : '';
+  },
+  ordem(s) {
+    const it = s.itens.filter(Boolean), g = G[s.id] ||= { m: mix(it.map((_, i) => i)), n: 0 }; if (g.m.length !== it.length) { delete G[s.id]; return JOGO.ordem(s); }
+    return `<div class="res">${it.slice(0, g.n).map((x, i) => `<p class="dica" style="background:#1d1838;color:#fff">${i + 1}. ${esc(x)}</p>`).join('')}</div><div class="ops">${g.m.filter(i => i >= g.n).map(i => `<button data-a="ord" data-v="${s.id}" data-n="${i}">${esc(it[i])}</button>`).join('')}</div>${it.length && g.n === it.length ? `<div class="row"><p class="per">História completa!</p><button data-a="zera" data-v="${s.id}">Jogar de novo</button></div>` : ''}`;
+  },
+  teatro(s) { const it = s.itens.filter(Boolean); return it.length ? `<div class="cx">${it.map((x, i) => `<div class="row" style="justify-content:space-between"><span class="per">${esc(x)}</span>${familia.pessoas.length ? `<select id="pp-${s.id}-${i}" data-papel="${s.id}_papel_${i}" aria-label="Quem faz ${esc(x)}" style="width:auto;min-width:150px"><option value="">Escolher</option>${familia.pessoas.map(p => `<option value="${esc(p.id)}">${esc(p.nome)}</option>`).join('')}</select>` : ''}</div>`).join('')}</div>${familia.pessoas.length ? `<div><button data-a="papeis" data-v="${s.id}">Sortear papéis</button></div>` : '<p>Cadastre os nomes no topo para distribuir os papéis.</p>'}` : ''; },
+  atividade(s) {
+    const g = G[s.id] ||= { c: {}, t: (+s.cron || 0) * 60 }, ck = (x, i, l) => `<label class="chk"><input type="checkbox" data-ck="${s.id}" data-n="${l}${i}" ${g.c[l + i] ? 'checked' : ''}><span>${esc(x)}</span></label>`, m = (s.mat || []).filter(Boolean), ps = (s.passos || []).filter(Boolean);
+    return `${m.length || ps.length ? `<div class="ops">${m.length ? `<div class="cx" style="align-content:start"><h3>Materiais</h3>${m.map((x, i) => ck(x, i, 'm')).join('')}</div>` : ''}${ps.length ? `<div class="cx" style="align-content:start"><h3>Passo a passo</h3>${ps.map((x, i) => ck(x, i, 'p')).join('')}</div>` : ''}</div>` : ''}${+s.cron ? `<div class="row"><span id="rel" role="timer">${mmss(g.t)}</span><button class="pri" data-a="cron" data-v="${s.id}">${relogio ? 'Pausar' : 'Iniciar'}</button><button data-a="zeracron" data-v="${s.id}">Zerar</button></div>` : ''}`;
+  },
+  meta(s) { return `${(s.itens || []).filter(Boolean).length ? `<div class="ops">${s.itens.filter(Boolean).map((x, i) => `<button data-a="meta" data-v="${s.id}" data-n="${i}">${esc(x)}</button>`).join('')}</div>` : ''}<div class="cx"><p class="per">Nossas metas</p><div class="res" data-res="${s.id}_meta"></div><form class="row" data-form="${s.id}_meta"><input id="r-${s.id}_meta" data-d="${s.id}_meta" placeholder="Escreva sua meta" aria-label="Sua meta" value="${esc(D[s.id + '_meta'])}" style="flex:1 1 220px;width:auto"><button class="pri">Adicionar</button></form></div>`; }
+};
+const ROT = { cantico: 'Abrir a música', video: 'Assistir ao vídeo', materia: 'Abrir a matéria', atividade: 'Abrir a atividade' };
+function exibir() {
+  const p = projetos.get(rota.id), e = $('#exibir'); if (!p) { e.innerHTML = falta(); return; }
+  ouvirResp(p.id); passo = Math.max(0, Math.min(passo, p.s.length + 1)); const s = p.s[passo - 1], ult = passo > p.s.length;
+  e.classList.toggle('tv', tv); e.style.setProperty('--f', s ? T[s.t].c : p.cor);
+  let c;
+  if (!passo) c = `<p style="font-weight:700">Adoração em família${dataBR(p.data) ? ', ' + dataBR(p.data) : ''}</p><h1>${esc(p.tit)}</h1>${p.tema ? `<p class="per">${esc(p.tema)}</p>` : ''}<div class="row">${p.s.map((x, i) => `<button data-a="vai" data-v="${i + 1}" style="background:#ffffffb8">${esc(x.tit)}</button>`).join('')}</div>`;
+  else if (ult) c = `<h1>Até o próximo estudo!</h1><div class="ops"><div class="cx" style="align-content:start"><h3>Participação de cada um</h3><div class="res" data-part="1"></div></div><div class="cx" style="align-content:start"><h3>Metas da semana</h3><div class="res" data-metas="1"></div></div></div>`;
+  else c = `<div class="tag">${ico(s.t)}<span>${T[s.t].n}${+s.min ? `, ${+s.min} min` : ''}${nome(s.quem) ? `, com ${esc(nome(s.quem))}` : ''}</span></div><h2>${esc(s.tit)}</h2>${s.texto ? `<p style="max-width:60ch">${esc(s.texto)}</p>` : ''}${s.t !== 'quem' ? bibl(s) : ''}${lig(s, ROT[s.t] || 'Abrir link')}${gal(s)}${JOGO[s.t] ? JOGO[s.t]({ ...s, itens: s.itens || [] }) : ''}${pergs(s)}`;
+  e.innerHTML = `<div class="bar"><a class="btn" href="#projetos">Sair</a><a class="btn" href="#montar-${esc(p.id)}">Editar</a><button data-a="tv"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5h18v14h-7M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3"/></svg>Transmitir para a TV</button><button data-a="cheia">Tela cheia</button><button data-a="fimtv">Sair do modo TV</button>${local ? '' : `<button data-a="juntos" aria-pressed="${juntos}" title="Todos os aparelhos ficam na mesma etapa">Telas juntas</button>`}<div id="vez"></div></div><main id="palco">${c}</main><div id="pe"><button data-a="vai" data-v="${passo - 1}" ${passo ? '' : 'disabled'}>Voltar</button><div id="pts">${Array.from({ length: p.s.length + 2 }, (_, i) => `<button data-a="vai" data-v="${i}" class="${i <= passo ? 'v' : ''}" aria-label="Ir para a tela ${i + 1}" ${i === passo ? 'aria-current="step"' : ''}></button>`).join('')}</div><button data-a="vai" data-v="${passo + 1}" ${ult ? 'disabled' : ''}>${passo ? 'Avançar' : 'Começar'}</button></div>`;
+  vez(); pintarResp();
+}
+function pintarResp() {
+  if (rota.v !== 'exibir') return;
+  const lin = (r, x) => `<div style="background:${esc(cor(r.p))}"><span>${nome(r.p) ? `<b>${esc(nome(r.p))}:</b> ` : ''}${esc(r.x)}</span>${x ? '' : `<button data-a="tiraresp" data-v="${esc(r.id)}" aria-label="Apagar resposta">✕</button>`}</div>`;
+  $$('[data-res]').forEach(e => e.innerHTML = resp.filter(r => r.k === e.dataset.res).map(r => lin(r)).join(''));
+  $$('[data-metas]').forEach(e => e.innerHTML = resp.filter(r => r.k?.endsWith('_meta')).map(r => lin(r, 1)).join('') || '<p>Nenhuma meta registrada.</p>');
+  $$('[data-placar]').forEach(e => { const q = resp.filter(r => r.q === e.dataset.placar); e.innerHTML = familia.pessoas.map(p => ({ p, l: q.filter(r => r.p === p.id) })).filter(o => o.l.length).map(o => `<div style="background:${esc(o.p.cor)}"><b>${esc(o.p.nome)}</b><span>${o.l.filter(r => r.ok).length} de ${o.l.length} certas</span></div>`).join('') || '<p>Escolham um nome no topo antes de responder para ver os acertos aqui.</p>'; });
+  $$('[data-part]').forEach(e => e.innerHTML = familia.pessoas.map(p => { const n = resp.filter(r => r.p === p.id && !r.papel).length; return `<div style="background:${esc(p.cor)}"><b>${esc(p.nome)}</b><span>${n === 1 ? '1 participação' : n + ' participações'}</span></div>`; }).join('') || '<p>Cadastre os nomes da família para ver a participação.</p>');
+  $$('[data-papel]').forEach(e => e.value = resp.find(r => r.id === e.dataset.papel)?.p || '');
+}
+function pararCron() { clearInterval(relogio); relogio = null; }
+function vai(n) {
+  passo = n; pararCron(); exibir(); scrollTo(0, 0);
+  if (juntos) transmitir();
+}
+const transmitir = () => db?.doc('estado/aovivo').set({ id: rota.id, passo, em: Date.now(), por: EU }).catch(falhou);
+
+/* ---------- rotas ---------- */
+function mostrar() {
+  const m = location.hash.match(/^#(montar|exibir)-([a-z0-9]+)$/), v = m ? m[1] : 'casa';
+  if (rota.v !== v || rota.id !== m?.[2]) { pararCron(); if (v === 'exibir' && rota.id !== m[2]) { passo = 0; G = {}; } if (v === 'montar' && rota.id !== m[2]) abertas = new Set(); if (v !== 'exibir') { juntos = tv = false; $('#dtv').close?.(); } }
+  const mudou = rota.v !== v; if (mudou && v === 'exibir') $('#toast').hidden = true; rota = { v, id: m?.[2] };
+  for (const x of ['casa', 'montar', 'exibir']) $('#' + x).hidden = x !== v;
+  if (v === 'montar') montar(); if (v === 'exibir') exibir();
+  if (v === 'casa') { $('#montar').innerHTML = $('#exibir').innerHTML = ''; casa(); if (mudou) document.getElementById(location.hash.slice(1))?.scrollIntoView(); }
+  if (mudou && v !== 'casa' || location.hash === '#inicio') scrollTo(0, 0);
+}
+function tudo() { casa(); pessoas(); mostrar(); }
+addEventListener('hashchange', mostrar);
+
+/* ---------- ações ---------- */
+const P = () => projetos.get(rota.id), muda = () => { salvar(rota.id); montar(); };
+/* ---------- cópia de segurança e envio (só no aplicativo) ---------- */
+const paraTexto = b => new Promise((ok, no) => { const f = new FileReader(); f.onload = () => ok(f.result); f.onerror = no; f.readAsDataURL(b); });
+async function pacote(ps, tudo) {
+  const midia = {};
+  for (const p of ps) for (const s of p.s) for (const m of s.midia || []) { const b = await assets?.ler(m.id); if (b && !midia[m.id]) midia[m.id] = await paraTexto(b); }
+  return new Blob([JSON.stringify({ app: 'adoracao-em-familia', v: 1, projetos: ps, midia, ...(tudo ? { familia, respostas: Object.fromEntries(ps.map(p => [p.id, ls.get('resp:' + p.id, [])])) } : {}) })], { type: 'application/json' });
+}
+async function entregar(blob, nomeArq) {
+  const f = new File([blob], nomeArq, { type: 'application/json' });
+  if (/Android|iPhone|iPad/.test(navigator.userAgent) && navigator.canShare?.({ files: [f] })) { try { await navigator.share({ files: [f], title: nomeArq }); return; } catch (e) { if (e.name === 'AbortError') return; } }
+  const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = nomeArq; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast('Arquivo salvo: ' + nomeArq);
+}
+const textoOk = v => typeof v === 'string' ? v : '', idOk = v => /^[a-z0-9]{1,40}$/.test(v), corOk = v => /^#[0-9a-f]{3,8}$/i.test(v) ? v : CORES[0];
+async function importar(f) {
+  try {
+    const d = JSON.parse(await f.text()); if (d.app !== 'adoracao-em-familia' || !Array.isArray(d.projetos)) throw 0;
+    await conectado; const ps = d.projetos.filter(p => idOk(p?.id) && Array.isArray(p.s)).map(p => ({ ...p, tit: textoOk(p.tit) || 'Projeto', tema: textoOk(p.tema), data: textoOk(p.data), cor: corOk(p.cor), s: p.s.filter(s => s && Object.hasOwn(T, s.t) && idOk(s.id)) }));
+    for (const [id, t] of Object.entries(d.midia || {})) if (/^[\w-]{1,80}$/.test(id) && /^data:(image|video)\//.test(t)) { const [c, b] = t.split(','), x = atob(b), u = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); await assets?.guardar(id, new Blob([u], { type: c.slice(5).split(';')[0] })); }
+    for (const p of ps) projetos.set(p.id, p);
+    if (!ls.set('projetos', [...projetos.values()])) throw 1;
+    for (const [id, l] of Object.entries(d.respostas || {})) if (idOk(id) && Array.isArray(l)) { const tem = ls.get('resp:' + id, []), ids = new Set(tem.map(x => x.id)); ls.set('resp:' + id, tem.concat(l.filter(x => x && !ids.has(x.id)))); }
+    for (const p of d.familia?.pessoas || []) if (idOk(p?.id) && !familia.pessoas.some(x => x.id === p.id)) familia.pessoas.push({ id: p.id, nome: textoOk(p.nome).slice(0, 30), cor: corOk(p.cor) });
+    salvarFamilia(); respDe = null; casa(); pessoas(); toast(ps.length === 1 ? '1 projeto recebido' : ps.length + ' projetos recebidos');
+  } catch (e) { toast(e === 1 ? 'Não há espaço neste aparelho para guardar tudo.' : 'Este arquivo não é uma cópia deste aplicativo.'); }
+}
+let pedidoInstalar = null;
+addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
+addEventListener('appinstalled', () => { $('#instalar').hidden = true; toast('Aplicativo instalado'); });
+if (matchMedia('(display-mode: standalone)').matches || navigator.standalone) $('#instalar').hidden = true;
+
+const A = {
+  async copia() { entregar(await pacote([...projetos.values()], true), 'adoracao-em-familia-copia.json'); },
+  async enviaproj() { const p = P(); entregar(await pacote([p]), (semAc(p.tit).replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '') || 'projeto') + '.json'); },
+  async instala() { if (pedidoInstalar) { pedidoInstalar.prompt(); pedidoInstalar = null; return; } $('#comoinst').hidden = !$('#comoinst').hidden; },
+  novo() { location.hash = 'montar-' + criar({ tit: 'Novo projeto', s: [] }); },
+  faixa(d) { faixa = d.v; quantas = 24; ideias(); },
+  mais() { const n = quantas; quantas += 24; ideias(); $$('#prontas .pj')[n]?.querySelector('button')?.focus({ preventScroll: true }); },
+  surpresa() { const p = listaIdeias[Math.random() * listaIdeias.length | 0]; if (p) { $('#busca').value = p.tit; faixa = 'Todas'; temaF = $('#tema').value = ''; quantas = 24; ideias(); $('#ideias').scrollIntoView(); } },
+ 
+  usar(d) { location.hash = d.ir + '-' + criar(PRONTAS.find(p => p.k === d.v)); },
+  roteiro(d) { const r = ROTEIROS[d.v]; location.hash = 'montar-' + criar({ tit: +d.v ? r.tit : 'Novo projeto', s: r.s }); },
+  tirapes(d) { if (!famOk) return; const a = familia.pessoas; familia.pessoas = a.filter(p => p.id !== d.v); salvarFamilia(); pessoas(); toast('Nome removido', 'Desfazer', () => { familia.pessoas = a; salvarFamilia(); pessoas(); }); },
+  entrar() { const n = aovivo.passo; location.hash = 'exibir-' + aovivo.id; mostrar(); passo = n; juntos = true; exibir(); },
+  aba(d) { aba = d.v; buscaMat = ''; montar(); },
+  abre(d) { abertas.has(d.v) ? abertas.delete(d.v) : abertas.add(d.v); montar(); },
+  sobe(d) { const s = P().s, i = +d.i; [s[i - 1], s[i]] = [s[i], s[i - 1]]; muda(); },
+  desce(d) { const s = P().s, i = +d.i; [s[i + 1], s[i]] = [s[i], s[i + 1]]; muda(); },
+  dupet(d) { const s = P().s, n = { ...clone(s[d.i]), id: uid() }; s.splice(+d.i + 1, 0, n); abertas = new Set([n.id]); muda(); },
+  tiraet(d) { const p = P(), i = +d.i, [x] = p.s.splice(i, 1); muda(); toast('Etapa removida', 'Desfazer', () => { p.s.splice(i, 0, x); salvar(p.id); if (rota.v === 'montar') montar(); }); },
+  addlin(d) { P().s[d.i].itens.push({ p: '', a: '', b: '', c: '' }); muda(); },
+  tiralin(d) { P().s[d.i].itens.splice(+d.n, 1); muda(); },
+  tiramid(d) { P().s[d.i].midia.splice(+d.n, 1); muda(); },
+  addet(d) { inserir({ t: d.v, tit: T[d.v].n, itens: d.v === 'quiz' || d.v === 'pares' ? [{ p: '', a: '', b: '', c: '' }] : [] }); },
+  addban(d) { inserir(BANCO[d.v]); },
+  addjw(d) { const o = L[d.v]; inserir({ t: o.t, tit: o.tit, min: 10, url: o.url, perg: o.t === 'cantico' ? [] : ['O que você aprendeu?'] }); },
+  dup() { const p = P(); location.hash = 'montar-' + criar({ ...clone(p), tit: p.tit + ' (cópia)' }); },
+  apaga(d, b) {
+    if (!b.dataset.sim) { b.dataset.sim = 1; b.className = 'pri'; b.textContent = 'Confirmar exclusão'; return; }
+    const id = rota.id, p = P(); clearTimeout(tempo[id]); sujos.delete(id);
+    (fila[id] || Promise.resolve()).then(async () => {
+      try {
+        if (local) { projetos.delete(id); ls.set('projetos', [...projetos.values()]); ls.set('resp:' + id, []); }
+        else { const r = await db.collection(`projetos/${id}/respostas`).get(); for (const x of r.docs) await db.doc(`projetos/${id}/respostas/${x.id}`).delete(); await db.doc('projetos/' + id).delete(); projetos.delete(id); }
+        location.hash = 'projetos'; toast('Projeto "' + p.tit + '" excluído');
+      } catch (e) { falhou(e); }
+    });
+  },
+  vai(d) { vai(+d.v); },
+  cheia() { document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => toast('Este aparelho não permite tela cheia aqui.')); },
+  tv() {
+    const u = navigator.userAgent, d = /iPhone|iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(u) ? 'android' : 'pc';
+    $$('#dtv details').forEach(x => { x.open = x.dataset.d === d; x.hidden = x.dataset.d === 'cel' && local; }); $('#dtv').showModal();
+  },
+  fechatv() { $('#dtv').close(); },
+  modotv() { $('#dtv').close(); tv = true; exibir(); if (!document.fullscreenElement) document.documentElement.requestFullscreen?.().catch(() => {}); },
+  controle() { $('#dtv').close(); if (!juntos) A.juntos(); },
+  fimtv() { tv = false; if (document.fullscreenElement) document.exitFullscreen(); exibir(); },
+  juntos() { juntos = !juntos; if (juntos) { transmitir(); toast('Agora todas as telas com este botão ligado mudam de etapa juntas'); } exibir(); },
+  eu(d) { quemSou = quemSou === d.v ? '' : d.v; ls.set('eu', quemSou); vez(); },
+  sorteio(d) { const p = sorteia(); quemSou = p.id; vez(); document.getElementById('s-' + d.v).textContent = 'Agora é a vez de ' + p.nome + '!'; },
+  tiraresp(d) { tirarResp(d.v); },
+  meta(d) { const s = P().s[passo - 1], x = s.itens.filter(Boolean)[d.n]; guardarResp(uid(), { k: d.v + '_meta', p: quemSou, x }); },
+  zera(d) { delete G[d.v]; exibir(); },
+  opcao(d) { const s = P().s[passo - 1], g = G[d.s], it = s.itens.filter(x => x.p && x.a); g.r = +d.n; if (quemSou) guardarResp(`${d.s}_${g.n}_${quemSou}`, { q: d.s, p: quemSou, ok: g.o[g.n][g.r] === it[g.n].a }); exibir(); },
+  proxq(d) { const g = G[d.v]; g.n++; g.r = null; exibir(); },
+  denovo(d) { G[d.v].r = null; exibir(); },
+  dica(d) { G[d.v].n++; exibir(); }, revela(d) { G[d.v].r = 1; exibir(); },
+  par(d) { const g = G[d.s], i = +d.n, it = P().s[passo - 1].itens.filter(x => x.a && x.b); if (g.sel && g.sel[0] !== d.l) { const [a, b] = d.l === 'a' ? [i, g.sel[1]] : [g.sel[1], i]; if (a === b || it[a].b === it[b].b) { g.ok.push(a); if (a !== b) g.b = g.b.map(x => x === a ? b : x === b ? a : x); } else toast('Ainda não. Tentem de novo!'); g.sel = null; } else g.sel = [d.l, i]; exibir(); },
+  ord(d) { const g = G[d.v]; if (+d.n === g.n) { g.n++; exibir(); } else toast('Algo aconteceu antes disso. Tentem outra!'); },
+  papeis(d) { const it = P().s[passo - 1].itens.filter(Boolean); let l = []; it.forEach((_, i) => { if (!l.length) l = mix(familia.pessoas); guardarResp(`${d.v}_papel_${i}`, { papel: 1, p: l.pop().id }); }); },
+  cron(d, b) { const g = G[d.v]; if (relogio) { pararCron(); b.textContent = 'Iniciar'; return; } if (!g.t) return; b.textContent = 'Pausar'; const fimT = Date.now() + g.t * 1000; relogio = setInterval(() => { g.t = Math.max(0, Math.round((fimT - Date.now()) / 1000)); const r = $('#rel'); if (r) r.textContent = g.t ? mmss(g.t) : 'Tempo!'; if (!g.t) { pararCron(); const c = $('[data-a=cron]'); if (c) c.textContent = 'Iniciar'; } }, 250); },
+  zeracron(d) { pararCron(); G[d.v].t = (+P().s[passo - 1].cron || 0) * 60; exibir(); }
+};
+document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a]?.(b.dataset, b); });
+document.addEventListener('input', e => {
+  const t = e.target, d = t.dataset;
+  if (t.id === 'busca') { quantas = 24; return ideias(); }
+  if (t.id === 'tema') { temaF = t.value; quantas = 24; return ideias(); }
+  if (t.id === 'bmat') { buscaMat = t.value; const h = document.createElement('div'); h.innerHTML = painel(); $('#rmat').replaceWith(h.querySelector('#rmat')); return; }
+  if (d.d) { D[d.d] = t.value; return; }
+  if (d.p) { P()[d.p] = t.value; return salvar(rota.id); }
+  if (d.k && d.tipo) {
+    const s = P().s[d.i];
+    if (d.tipo === 'linha') s.itens[d.n][d.c] = t.value; else s[d.k] = d.tipo === 'lines' ? t.value.split('\n') : d.tipo === 'number' ? Math.max(0, +t.value || 0) : t.value;
+    if (d.k === 'tit') t.closest('.et').querySelector('.abre b').textContent = t.value;
+    if (d.k === 'min') $('#tot').textContent = `${P().s.length} etapas, ${total(P())} min`;
+    salvar(rota.id);
+  }
+});
+document.addEventListener('change', e => {
+  const t = e.target; if (t.classList.contains('arq')) enviar(t); if (t.id === 'traz' && t.files[0]) { importar(t.files[0]); t.value = ''; }
+  if (t.dataset.ck) G[t.dataset.ck].c[t.dataset.n] = t.checked;
+  if (t.dataset.papel) t.value ? guardarResp(t.dataset.papel, { papel: 1, p: t.value }) : tirarResp(t.dataset.papel);
+});
+document.addEventListener('submit', async e => {
+  e.preventDefault(); const f = e.target;
+  if (f.id === 'fpes') { if (addPessoa($('#npes').value)) $('#npes').value = ''; return; }
+  if (f.id === 'fvez') { const p = addPessoa($('#nvez').value); if (p) { quemSou = p.id; ls.set('eu', p.id); vez(); pintarResp(); } return; }
+  const k = f.dataset.form, i = f.querySelector('input'), x = i.value.trim(); if (!x) return;
+  i.value = ''; D[k] = ''; if (!await guardarResp(uid(), { k, p: quemSou, x })) { D[k] = x; if (i.isConnected) i.value = x; }
+});
+addEventListener('keydown', e => { if (rota.v !== 'exibir' || /INPUT|TEXTAREA|SELECT|VIDEO/.test(e.target.tagName) || !P()) return; if (e.key === 'ArrowRight' && passo <= P().s.length) vai(passo + 1); if (e.key === 'ArrowLeft' && passo) vai(passo - 1); });
+
+/* ---------- início ---------- */
+const comecar = d => {
+  (d?.sujos || []).forEach(p => { projetos.set(p.id, p); salvar(p.id); });
+  $('#tema').innerHTML = '<option value="">Todos os temas</option>' + [...new Set(PRONTAS.map(p => p.tema))].sort((a, b) => a.localeCompare(b, 'pt')).map(x => `<option>${esc(x)}</option>`).join('');
+  ideias(); roteiros(); tudo();
+  if (d?.rota === location.hash) { passo = d.passo || 0; D = d.D || {}; G = d.G || {}; abertas = new Set(d.abertas); juntos = !!d.juntos; tv = !!d.tv; mostrar(); }
+  conectar();
+};
+const hot = window.claude?.hot;
+hot?.snapshot?.(() => ({ rota: location.hash, passo, D, G, juntos, tv, abertas: [...abertas], sujos: [...sujos].map(i => projetos.get(i)).filter(Boolean) }));
+hot?.ready ? hot.ready(comecar) : comecar(hot?.data);
+}

@@ -1,0 +1,38 @@
+# Adoração em família
+
+Aplicativo para montar e exibir noites de estudo da Bíblia em família. Tem mais de 1.600 ideias prontas para crianças, adolescentes, casais e a família toda, com links para o jw.org e para a Biblioteca On-line.
+
+Projeto pessoal, sem vínculo oficial com o jw.org.
+
+## Colocar no ar (GitHub Pages)
+
+1. Envie todos os arquivos desta pasta para a raiz do repositório, na branch `main`.
+2. No GitHub, abra **Settings > Pages**.
+3. Em **Source**, escolha **Deploy from a branch**, depois `main` e `/ (root)`, e salve.
+4. Em alguns minutos o aplicativo abre em `https://linotj77.github.io/tjfamilia/`.
+
+No plano gratuito do GitHub, o Pages exige repositório público.
+
+## Instalar
+
+- **Android:** abra o endereço no Chrome e toque em **Instalar no aparelho**.
+- **iPhone ou iPad:** abra no Safari, toque em **Compartilhar** e em **Adicionar à Tela de Início**.
+- **Computador:** no Chrome ou Edge, clique no ícone de instalar na barra de endereço.
+
+## Onde ficam os dados
+
+Projetos, nomes, respostas, imagens e vídeos ficam só no aparelho. Nada é enviado para um servidor. Use **Salvar cópia** e **Receber projeto ou cópia** para trocar de aparelho. Não coloque o arquivo da cópia neste repositório: ele contém os nomes da família.
+
+## Arquivos
+
+| Arquivo | O que faz |
+|---|---|
+| `index.html` | Telas e visual |
+| `app.js` | Funcionamento: montar, exibir, jogos, cópia de segurança |
+| `aparelho.js` | Imagens e vídeos guardados no aparelho |
+| `dados.js`, `ideias.js`, `ideias2.js` | Tipos de etapa e ideias prontas |
+| `sw.js` | Uso sem internet. Aumente a versão em `CACHE` a cada mudança |
+| `manifest.webmanifest`, `icones/` | Instalação e ícones |
+| `fontes/` | Fredoka e Nunito Sans (licença SIL Open Font) |
+
+Para testar no computador: `python3 -m http.server` nesta pasta e abra `http://localhost:8000`.
