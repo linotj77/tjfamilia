@@ -30,6 +30,7 @@ import java.io.OutputStream;
 public class Principal extends Activity {
     // Endereço reservado pelo Android para conteúdo que vem de dentro do aplicativo.
     private static final String HOST = "appassets.androidplatform.net";
+    private static final String SITE = "https://linotj77.github.io/tjfamilia/";
     private static final int ESCOLHER = 1, SALVAR = 2;
     private static final int CHEIA = View.SYSTEM_UI_FLAG_IMMERSIVE_STICKY | View.SYSTEM_UI_FLAG_FULLSCREEN | View.SYSTEM_UI_FLAG_HIDE_NAVIGATION
         | View.SYSTEM_UI_FLAG_LAYOUT_STABLE | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION;
@@ -39,6 +40,7 @@ public class Principal extends Activity {
     private WebChromeClient.CustomViewCallback fimVideo;
     private ValueCallback<Uri[]> escolha;
     private File pronto;
+    private volatile String recebido;
     private boolean cheia;
     private int barras;
 
@@ -98,6 +100,7 @@ public class Principal extends Activity {
                 telas();
             }
         });
+        if (b == null) guarda(getIntent());
         if (b == null || web.restoreState(b) == null) web.loadUrl("https://" + HOST + "/index.html");
     }
 
@@ -107,6 +110,17 @@ public class Principal extends Activity {
             : c.endsWith(".woff2") ? "font/woff2" : c.endsWith(".webmanifest") ? "application/manifest+json" : "application/octet-stream";
         try { return new WebResourceResponse(t, "utf-8", getAssets().open(c)); }
         catch (IOException e) { return new WebResourceResponse("text/plain", "utf-8", 404, "Not Found", null, new ByteArrayInputStream(new byte[0])); }
+    }
+
+    /** Respostas que voltam da aba do navegador. A página pede confirmação antes de guardar. */
+    private void guarda(Intent i) {
+        Uri u = i == null ? null : i.getData();
+        if (u != null && "adoracaofamilia".equals(u.getScheme()) && (i.getFlags() & Intent.FLAG_ACTIVITY_LAUNCHED_FROM_HISTORY) == 0) recebido = u.toString();
+    }
+    @Override protected void onNewIntent(Intent i) {
+        super.onNewIntent(i);
+        guarda(i);
+        web.evaluateJavascript("window.receberDoNavegador && receberDoNavegador()", null);
     }
 
     private void telas() { getWindow().getDecorView().setSystemUiVisibility(cheia || video != null ? CHEIA : barras); }
@@ -183,6 +197,14 @@ public class Principal extends Activity {
             runOnUiThread(new Runnable() { @Override public void run() {
                 if (s) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON); else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
             } });
+        }
+        @JavascriptInterface public String recebido() { String r = recebido; recebido = null; return r == null ? "" : r; }
+        /** Abre o estudo em uma aba do navegador: de preferência no Chrome. */
+        @JavascriptInterface public boolean abrirEstudo(String endereco) {
+            if (!endereco.startsWith(SITE)) return false;
+            Intent i = new Intent(Intent.ACTION_VIEW, Uri.parse(endereco)).addCategory(Intent.CATEGORY_BROWSABLE);
+            try { startActivity(new Intent(i).setPackage("com.android.chrome")); return true; } catch (Exception e) { /* sem Chrome */ }
+            try { startActivity(i); return true; } catch (Exception e) { return false; }
         }
         /** Abre a tela do Android que conecta à TV. */
         @JavascriptInterface public void transmitir() {

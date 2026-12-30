@@ -6,7 +6,9 @@ const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.r
 const clone = o => JSON.parse(JSON.stringify(o));
 const href = u => /^https:\/\//.test(u || '') ? esc(u) : '';
 const ico = t => `<span class="ic" style="background:${T[t].c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${T[t].i}"/></svg></span>`;
-const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem('af:' + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem('af:' + k, JSON.stringify(v)); return true; } catch { return false; } } };
+// Aba do estudo: ?estudo=1 divide os dados com o site; ?estudo=app recebe o projeto do aplicativo Android no próprio endereço.
+const ESTUDO = new URLSearchParams(location.search).get('estudo'), PRE = ESTUDO === 'app' ? 'af:est:' : 'af:', SITE = 'https://linotj77.github.io/tjfamilia/';
+const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(PRE + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(PRE + k, JSON.stringify(v)); return true; } catch { return false; } } };
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dataBR = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s.split('-').reverse().join('/') : '';
 
@@ -68,11 +70,11 @@ async function conectar() {
   const lim = setTimeout(() => { if (!carregou) $('#aviso').textContent = 'A conexão está demorando. O que você criar será salvo assim que ela voltar.'; }, 10000);
   try { db = await window.claude?.use?.('db') ?? null; } catch { db = null; }
   if (!db) {
-    clearTimeout(lim); local = true; assets = window.midiaLocal || null; if (assets) await assets.pronto; carregou = famOk = true;
+    clearTimeout(lim); local = true; assets = window.midiaLocal || null; if (assets) await assets.pronto; await receberEstudo(); carregou = famOk = true;
     ls.get('projetos', []).forEach(p => { if (!projetos.has(p.id)) projetos.set(p.id, p); });
     familia = ls.get('familia', familia);
     $('#aviso').textContent = 'Tudo fica salvo neste aparelho. Faça uma cópia de segurança de vez em quando.';
-    pronto(); tudo(); return;
+    pronto(); tudo(); window.receberDoNavegador(); return;
   }
   pronto();
   db.collection('projetos').onSnapshot(s => {
@@ -170,7 +172,7 @@ function montar() {
 <aside aria-label="Adicionar etapa"><h3 style="margin-bottom:12px">Adicionar etapa</h3><div class="tabs">${[['branco', 'Em branco'], ['banco', 'Atividades'], ['jw', 'jw.org']].map(([k, n]) => `<button data-a="aba" data-v="${k}" aria-pressed="${aba === k}">${n}</button>`).join('')}</div><div id="pn">${painel()}</div></aside></div></div>`;
   scrollTo(0, y); if (foco) document.getElementById(foco)?.focus({ preventScroll: true });
 }
-const falta = () => `<div class="band"><h2>${carregou ? 'Projeto não encontrado' : 'Carregando…'}</h2><p style="margin:14px 0">${carregou ? 'Ele pode ter sido excluído.' : ''}</p><a class="btn pri" href="#projetos">Ver projetos</a></div>`;
+const falta = () => `<div class="band"><h2>${carregou ? 'Projeto não encontrado' : 'Carregando…'}</h2><p style="margin:14px 0">${carregou ? 'Ele pode ter sido excluído.' : ''}</p><a class="btn pri" href="${ESTUDO ? './' : '#projetos'}">Ver projetos</a></div>`;
 function inserir(o) {
   const p = projetos.get(rota.id), s = etapa(o), f = p.s.length > 1 && p.s.at(-1).t === 'oracao'; p.s.splice(p.s.length - (f ? 1 : 0), 0, s); abertas = new Set([s.id]); salvar(p.id); montar();
   const el = document.getElementById('e-' + s.id); el.scrollIntoView({ block: 'center' }); toast(f ? 'Etapa adicionada antes da oração final' : 'Etapa adicionada');
@@ -198,7 +200,7 @@ function vez() { const e = $('#vez'); if (e) e.innerHTML = familia.pessoas.lengt
 const pergs = s => (s.perg || []).filter(x => x.trim()).map((x, n) => { const k = s.id + '_' + n; return `<div class="cx"><div class="row" style="justify-content:space-between"><p class="per">${esc(x)}</p>${familia.pessoas.length > 1 ? `<button data-a="sorteio" data-v="${k}" class="lin">Sortear quem responde</button>` : ''}</div><p id="s-${k}" style="font-weight:700" role="status"></p><div class="res" data-res="${k}"></div><form class="row" data-form="${k}"><input id="r-${k}" data-d="${k}" placeholder="Escreva uma resposta" aria-label="Resposta" value="${esc(D[k])}" style="flex:1 1 220px;width:auto"><button class="pri">Responder</button></form></div>`; }).join('');
 const lig = (s, r) => href(s.url) ? `<div><a class="btn pri" href="${href(s.url)}" target="_blank" rel="noopener">${r}</a></div>` : '';
 const bibl = s => { const l = refs(s.ref); return l.length ? `<div class="row">${l.map(x => x.u ? `<a class="btn" style="background:#fff" href="${esc(x.u)}" target="_blank" rel="noopener">${esc(x.r)}</a>` : `<span class="btn" style="background:#fff">${esc(x.r)}</span>`).join('')}</div>` : ''; };
-const gal = s => s.midia?.length ? `<div class="gal">${s.midia.map(x => midia(x)).join('')}</div>` : '';
+const gal = s => s.semMidia ? '<p>As imagens e os vídeos que você enviou aparecem só dentro do aplicativo, em Exibir aqui.</p>' : s.midia?.length ? `<div class="gal">${s.midia.map(x => midia(x)).join('')}</div>` : '';
 const mmss = n => `${n / 60 | 0}:${String(n % 60).padStart(2, '0')}`;
 
 const JOGO = {
@@ -228,13 +230,14 @@ const JOGO = {
 const ROT = { cantico: 'Abrir a música', video: 'Assistir ao vídeo', materia: 'Abrir a matéria', atividade: 'Abrir a atividade' };
 function exibir() {
   const p = projetos.get(rota.id), e = $('#exibir'); if (!p) { e.innerHTML = falta(); return; }
+  if (ESTUDO) document.title = p.tit;
   ouvirResp(p.id); passo = Math.max(0, Math.min(passo, p.s.length + 1)); const s = p.s[passo - 1], ult = passo > p.s.length;
   e.classList.toggle('tv', tv); e.style.setProperty('--f', s ? T[s.t].c : p.cor);
   let c;
-  if (!passo) c = `<p style="font-weight:700">Adoração em família${dataBR(p.data) ? ', ' + dataBR(p.data) : ''}</p><h1>${esc(p.tit)}</h1>${p.tema ? `<p class="per">${esc(p.tema)}</p>` : ''}<div class="row">${p.s.map((x, i) => `<button data-a="vai" data-v="${i + 1}" style="background:#ffffffb8">${esc(x.tit)}</button>`).join('')}</div>`;
-  else if (ult) c = `<h1>Até o próximo estudo!</h1><div class="ops"><div class="cx" style="align-content:start"><h3>Participação de cada um</h3><div class="res" data-part="1"></div></div><div class="cx" style="align-content:start"><h3>Metas da semana</h3><div class="res" data-metas="1"></div></div></div>`;
+  if (!passo) c = `<p style="font-weight:700">Adoração em família${dataBR(p.data) ? ', ' + dataBR(p.data) : ''}</p><h1>${esc(p.tit)}</h1>${p.tema ? `<p class="per">${esc(p.tema)}</p>` : ''}${ESTUDO && !tv ? '<div><button class="pri" data-a="tv">Transmitir esta aba para a TV</button></div>' : ''}<div class="row">${p.s.map((x, i) => `<button data-a="vai" data-v="${i + 1}" style="background:#ffffffb8">${esc(x.tit)}</button>`).join('')}</div>`;
+  else if (ult) c = `<h1>Até o próximo estudo!</h1>${ESTUDO === 'app' ? '<div><button class="pri" data-a="devolve">Guardar respostas e metas no aplicativo</button></div>' : ''}<div class="ops"><div class="cx" style="align-content:start"><h3>Participação de cada um</h3><div class="res" data-part="1"></div></div><div class="cx" style="align-content:start"><h3>Metas da semana</h3><div class="res" data-metas="1"></div></div></div>`;
   else c = `<div class="tag">${ico(s.t)}<span>${T[s.t].n}${+s.min ? `, ${+s.min} min` : ''}${nome(s.quem) ? `, com ${esc(nome(s.quem))}` : ''}</span></div><h2>${esc(s.tit)}</h2>${s.texto ? `<p style="max-width:60ch">${esc(s.texto)}</p>` : ''}${s.t !== 'quem' ? bibl(s) : ''}${lig(s, ROT[s.t] || 'Abrir link')}${gal(s)}${JOGO[s.t] ? JOGO[s.t]({ ...s, itens: s.itens || [] }) : ''}${pergs(s)}`;
-  e.innerHTML = `<div class="bar"><a class="btn" href="#projetos">Sair</a><a class="btn" href="#montar-${esc(p.id)}">Editar</a><button data-a="tv"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5h18v14h-7M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3"/></svg>Transmitir para a TV</button><button data-a="cheia">Tela cheia</button><button data-a="fimtv">Sair do modo TV</button>${local ? '' : `<button data-a="juntos" aria-pressed="${juntos}" title="Todos os aparelhos ficam na mesma etapa">Telas juntas</button>`}<div id="vez"></div></div><main id="palco">${c}</main><div id="pe"><button data-a="vai" data-v="${passo - 1}" ${passo ? '' : 'disabled'}>Voltar</button><div id="pts">${Array.from({ length: p.s.length + 2 }, (_, i) => `<button data-a="vai" data-v="${i}" class="${i <= passo ? 'v' : ''}" aria-label="Ir para a tela ${i + 1}" ${i === passo ? 'aria-current="step"' : ''}></button>`).join('')}</div><button data-a="vai" data-v="${passo + 1}" ${ult ? 'disabled' : ''}>${passo ? 'Avançar' : 'Começar'}</button></div>`;
+  e.innerHTML = `<div class="bar">${ESTUDO === 'app' ? '<button data-a="devolve">Guardar no aplicativo</button>' : ESTUDO ? '<button data-a="fechaaba">Fechar</button>' : `<a class="btn" href="#projetos">Sair</a><a class="btn" href="#montar-${esc(p.id)}">Editar</a>`}<button data-a="tv"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5h18v14h-7M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3"/></svg>Transmitir para a TV</button><button data-a="cheia">Tela cheia</button><button data-a="fimtv">Sair do modo TV</button>${local ? '' : `<button data-a="juntos" aria-pressed="${juntos}" title="Todos os aparelhos ficam na mesma etapa">Telas juntas</button>`}<div id="vez"></div></div><main id="palco">${c}</main><div id="pe"><button data-a="vai" data-v="${passo - 1}" ${passo ? '' : 'disabled'}>Voltar</button><div id="pts">${Array.from({ length: p.s.length + 2 }, (_, i) => `<button data-a="vai" data-v="${i}" class="${i <= passo ? 'v' : ''}" aria-label="Ir para a tela ${i + 1}" ${i === passo ? 'aria-current="step"' : ''}></button>`).join('')}</div><button data-a="vai" data-v="${passo + 1}" ${ult ? 'disabled' : ''}>${passo ? 'Avançar' : 'Começar'}</button></div>`;
   vez(); pintarResp();
 }
 function pintarResp() {
@@ -256,6 +259,7 @@ const transmitir = () => db?.doc('estado/aovivo').set({ id: rota.id, passo, em: 
 /* ---------- rotas ---------- */
 function mostrar() {
   const m = location.hash.match(/^#(montar|exibir)-([a-z0-9]+)$/), v = m ? m[1] : 'casa';
+  if (ESTUDO && v !== 'exibir') { location.replace('./'); return; }
   if (rota.v !== v || rota.id !== m?.[2]) { pararCron(); if (v === 'exibir' && rota.id !== m[2]) { passo = 0; G = {}; } if (v === 'montar' && rota.id !== m[2]) abertas = new Set(); if (v !== 'exibir') { juntos = tv = false; $('#dtv').close?.(); } }
   if (NAT) { NAT.telaLigada(v === 'exibir'); if (v !== 'exibir' && telaCheia) { telaCheia = false; NAT.telaCheia(false); } }
   const mudou = rota.v !== v; if (mudou && v === 'exibir') $('#toast').hidden = true; rota = { v, id: m?.[2] };
@@ -283,18 +287,70 @@ async function entregar(blob, nomeArq, enviar) {
   const u = URL.createObjectURL(blob), a = document.createElement('a'); a.href = u; a.download = nomeArq; document.body.append(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(u), 60000); toast('Arquivo salvo: ' + nomeArq);
 }
 const textoOk = v => typeof v === 'string' ? v : '', idOk = v => /^[a-z0-9]{1,40}$/.test(v), corOk = v => /^#[0-9a-f]{3,8}$/i.test(v) ? v : CORES[0];
+const limpar = p => ({ ...p, tit: textoOk(p.tit) || 'Projeto', tema: textoOk(p.tema), data: textoOk(p.data), cor: corOk(p.cor), s: p.s.filter(s => s && Object.hasOwn(T, s.t) && idOk(s.id)) });
+const certo = d => d?.app === 'adoracao-em-familia' && Array.isArray(d.projetos);
+async function guardarDados(d) {
+  const ps = d.projetos.filter(p => idOk(p?.id) && Array.isArray(p.s)).map(limpar);
+  for (const [id, t] of Object.entries(d.midia || {})) if (/^[\w-]{1,80}$/.test(id) && /^data:(image|video)\//.test(t)) { const [c, b] = t.split(','), x = atob(b), u = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); await assets?.guardar(id, new Blob([u], { type: c.slice(5).split(';')[0] })); }
+  for (const p of ps) projetos.set(p.id, p);
+  if (ps.length && !ls.set('projetos', [...projetos.values()])) throw 1;
+  for (const [id, l] of Object.entries(d.respostas || {})) if (idOk(id) && Array.isArray(l)) {
+    const m = new Map(ls.get('resp:' + id, []).map(x => [x.id, x]));
+    for (const x of l) if (x && idOk(String(x.id).replace(/_/g, '')) && !(m.get(x.id)?.em >= x.em)) m.set(x.id, x);
+    if (!ls.set('resp:' + id, [...m.values()].sort((x, y) => x.em - y.em))) throw 1;
+  }
+  for (const p of d.familia?.pessoas || []) if (idOk(p?.id) && !familia.pessoas.some(x => x.id === p.id)) familia.pessoas.push({ id: p.id, nome: textoOk(p.nome).slice(0, 30), cor: corOk(p.cor) });
+  ls.set('familia', familia); respDe = null; return ps.length;
+}
 async function importar(f) {
   try {
-    const d = JSON.parse(await f.text()); if (d.app !== 'adoracao-em-familia' || !Array.isArray(d.projetos)) throw 0;
-    await conectado; const ps = d.projetos.filter(p => idOk(p?.id) && Array.isArray(p.s)).map(p => ({ ...p, tit: textoOk(p.tit) || 'Projeto', tema: textoOk(p.tema), data: textoOk(p.data), cor: corOk(p.cor), s: p.s.filter(s => s && Object.hasOwn(T, s.t) && idOk(s.id)) }));
-    for (const [id, t] of Object.entries(d.midia || {})) if (/^[\w-]{1,80}$/.test(id) && /^data:(image|video)\//.test(t)) { const [c, b] = t.split(','), x = atob(b), u = new Uint8Array(x.length); for (let i = 0; i < x.length; i++) u[i] = x.charCodeAt(i); await assets?.guardar(id, new Blob([u], { type: c.slice(5).split(';')[0] })); }
-    for (const p of ps) projetos.set(p.id, p);
-    if (!ls.set('projetos', [...projetos.values()])) throw 1;
-    for (const [id, l] of Object.entries(d.respostas || {})) if (idOk(id) && Array.isArray(l)) { const tem = ls.get('resp:' + id, []), ids = new Set(tem.map(x => x.id)); ls.set('resp:' + id, tem.concat(l.filter(x => x && !ids.has(x.id)))); }
-    for (const p of d.familia?.pessoas || []) if (idOk(p?.id) && !familia.pessoas.some(x => x.id === p.id)) familia.pessoas.push({ id: p.id, nome: textoOk(p.nome).slice(0, 30), cor: corOk(p.cor) });
-    salvarFamilia(); respDe = null; casa(); pessoas(); toast(ps.length === 1 ? '1 projeto recebido' : ps.length + ' projetos recebidos');
+    const d = JSON.parse(await f.text()); if (!certo(d)) throw 0;
+    await conectado; const n = await guardarDados(d); casa(); pessoas(); toast(n === 1 ? '1 projeto recebido' : n + ' projetos recebidos');
   } catch (e) { toast(e === 1 ? 'Não há espaço neste aparelho para guardar tudo.' : 'Este arquivo não é uma cópia deste aplicativo.'); }
 }
+
+/* ---------- estudo em uma aba do navegador ---------- */
+// O pacote vai depois do # do endereço, que o navegador não envia a nenhum servidor.
+const passaPor = async (dados, fluxo) => new Uint8Array(await new Response(new Blob([dados]).stream().pipeThrough(fluxo)).arrayBuffer());
+async function fechar64(o) { const u = await passaPor(JSON.stringify(o), new CompressionStream('gzip')); let s = ''; for (const x of u) s += String.fromCharCode(x); return btoa(s).replace(/\+/g, '-').replace(/\//g, '_').replace(/=+$/, ''); }
+async function abrir64(t) { const s = atob(t.replace(/-/g, '+').replace(/_/g, '/')); return JSON.parse(new TextDecoder().decode(await passaPor(Uint8Array.from(s, c => c.charCodeAt(0)), new DecompressionStream('gzip')))); }
+async function abrirEstudo(id) {
+  const p = projetos.get(id), aqui = () => { location.hash = 'exibir-' + id; }; if (!p) return; if (rota.v === 'casa') casa();
+  if (navigator.standalone || !local) return aqui(); // iPhone instalado: o navegador não enxerga os dados do aplicativo
+  if (NAT) {
+    try {
+      const s = p.s.map(({ midia, ...x }) => midia?.length ? { ...x, semMidia: true } : x);
+      const url = SITE + '?estudo=app#e=' + await fechar64({ app: 'adoracao-em-familia', v: 1, projetos: [{ ...p, s }], familia, respostas: { [id]: ls.get('resp:' + id, []) } });
+      if (url.length < 400000 && NAT.abrirEstudo(url)) toast('Estudo aberto no navegador', 'Exibir aqui', aqui); else aqui();
+    } catch (e) { console.warn(e); aqui(); }
+    return;
+  }
+  if (sujos.has(id)) { p.em = Date.now(); p.por = EU; if (!ls.set('projetos', [...projetos.values()])) return aqui(); }
+  const w = window.open('./?estudo=1#exibir-' + id, 'estudo-' + id);
+  w?.focus(); w ? toast('Estudo aberto em outra aba', 'Exibir aqui', aqui) : aqui();
+}
+async function receberEstudo() {
+  if (ESTUDO !== 'app' || !location.hash.startsWith('#e=')) return;
+  try { const d = await abrir64(location.hash.slice(3)); if (!certo(d) || !d.projetos[0]) throw 0; projetos.clear(); familia = { nome: '', pessoas: [] }; await guardarDados({ ...d, midia: {} }); history.replaceState(null, '', '#exibir-' + d.projetos[0].id); }
+  catch (e) { console.warn(e); }
+}
+// O navegador devolve as respostas; a pessoa confirma antes de guardar.
+window.receberDoNavegador = async () => {
+  const u = NAT?.recebido?.(); if (!u) return;
+  try {
+    const d = await abrir64(u.slice(u.indexOf('#') + 1)); if (!certo(d)) throw 0; await conectado;
+    const respostas = Object.fromEntries(Object.entries(d.respostas || {}).filter(([id]) => projetos.has(id))), id = Object.keys(respostas)[0]; if (!id) { toast('O projeto deste estudo não está mais no aplicativo.'); return; }
+    toast('Respostas de "' + projetos.get(id).tit + '"', 'Guardar', async () => { try { await guardarDados({ projetos: [], respostas, familia: d.familia }); pessoas(); mostrar(); toast('Respostas guardadas'); } catch { toast('Não há espaço neste aparelho para guardar tudo.'); } }); clearTimeout(tToast);
+  } catch { toast('Não foi possível ler as respostas.'); }
+};
+document.addEventListener('click', e => { const l = e.target.closest('a[href^="#exibir-"]'); if (l && !ESTUDO && local && !e.ctrlKey && !e.metaKey) { e.preventDefault(); abrirEstudo(l.hash.slice(8)); } });
+// O site e a aba do estudo mostram os mesmos dados.
+addEventListener('storage', e => {
+  if (!local || !e.key?.startsWith(PRE)) return; const k = e.key.slice(PRE.length), livre = !/INPUT|TEXTAREA|SELECT/.test(document.activeElement?.tagName);
+  if (k === 'familia') { familia = ls.get('familia', familia); pessoas(); if (rota.v === 'exibir' && livre) vez(); pintarResp(); }
+  if (k === 'resp:' + respDe) { resp = ls.get(k, []); pintarResp(); }
+  if (k === 'projetos') { const l = ls.get('projetos', []), v = new Set(l.map(p => p.id)); l.forEach(p => { if (!sujos.has(p.id)) projetos.set(p.id, p); }); [...projetos.keys()].forEach(i => { if (!v.has(i) && !sujos.has(i)) projetos.delete(i); }); casa(); if (livre && rota.v !== 'casa') mostrar(); }
+});
 let pedidoInstalar = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
 addEventListener('appinstalled', () => { $$('.sonavegador').forEach(x => x.hidden = true); toast('Aplicativo instalado'); });
@@ -310,7 +366,7 @@ const A = {
   mais() { const n = quantas; quantas += 24; ideias(); $$('#prontas .pj')[n]?.querySelector('button')?.focus({ preventScroll: true }); },
   surpresa() { const p = listaIdeias[Math.random() * listaIdeias.length | 0]; if (p) { $('#busca').value = p.tit; faixa = 'Todas'; temaF = $('#tema').value = ''; quantas = 24; ideias(); $('#ideias').scrollIntoView(); } },
  
-  usar(d) { location.hash = d.ir + '-' + criar(PRONTAS.find(p => p.k === d.v)); },
+  usar(d) { const id = criar(PRONTAS.find(p => p.k === d.v)); d.ir === 'exibir' ? abrirEstudo(id) : location.hash = 'montar-' + id; },
   roteiro(d) { const r = ROTEIROS[d.v]; location.hash = 'montar-' + criar({ tit: +d.v ? r.tit : 'Novo projeto', s: r.s }); },
   tirapes(d) { if (!famOk) return; const a = familia.pessoas; familia.pessoas = a.filter(p => p.id !== d.v); salvarFamilia(); pessoas(); toast('Nome removido', 'Desfazer', () => { familia.pessoas = a; salvarFamilia(); pessoas(); }); },
   entrar() { const n = aovivo.passo; location.hash = 'exibir-' + aovivo.id; mostrar(); passo = n; juntos = true; exibir(); },
@@ -343,6 +399,11 @@ const A = {
   tv() {
     const u = navigator.userAgent, d = /iPhone|iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(u) ? 'android' : 'pc';
     $$('#dtv details').forEach(x => { x.open = x.dataset.d === d; x.hidden = x.dataset.d === 'cel' && local; }); $('#dtv').showModal();
+  },
+  fechaaba() { window.close(); setTimeout(() => location.replace('./'), 300); },
+  async devolve() {
+    const id = rota.id; location.href = 'adoracaofamilia://respostas#' + await fechar64({ app: 'adoracao-em-familia', v: 1, projetos: [], familia, respostas: { [id]: resp } });
+    toast('No aplicativo, toque em Guardar para confirmar');
   },
   conectatv() { NAT?.transmitir(); },
   fechatv() { $('#dtv').close(); },
@@ -399,7 +460,7 @@ addEventListener('keydown', e => { if (rota.v !== 'exibir' || /INPUT|TEXTAREA|SE
 const comecar = d => {
   (d?.sujos || []).forEach(p => { projetos.set(p.id, p); salvar(p.id); });
   $('#tema').innerHTML = '<option value="">Todos os temas</option>' + [...new Set(PRONTAS.map(p => p.tema))].sort((a, b) => a.localeCompare(b, 'pt')).map(x => `<option>${esc(x)}</option>`).join('');
-  ideias(); roteiros(); tudo();
+  ideias(); roteiros(); if (ESTUDO) { $('#casa').hidden = true; $('#exibir').hidden = false; $('#exibir').innerHTML = falta(); } else tudo();
   if (d?.rota === location.hash) { passo = d.passo || 0; D = d.D || {}; G = d.G || {}; abertas = new Set(d.abertas); juntos = !!d.juntos; tv = !!d.tv; mostrar(); }
   conectar();
 };

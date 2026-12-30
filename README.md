@@ -23,6 +23,10 @@ No plano gratuito do GitHub, o Pages exige repositório público.
 
 Projetos, nomes, respostas, imagens e vídeos ficam só no aparelho. Nada é enviado para um servidor. Use **Salvar cópia** e **Receber projeto ou cópia** para trocar de aparelho. Não coloque o arquivo da cópia neste repositório: ele contém os nomes da família.
 
+## Estudo em uma aba
+
+**Exibir** abre só o estudo em outra aba, para transmitir à TV. No aplicativo Android, o projeto passa para o navegador na parte do endereço depois do `#`, que não é enviada a nenhum servidor. **Guardar no aplicativo** leva as respostas de volta.
+
 ## Arquivos
 
 | Arquivo | O que faz |
