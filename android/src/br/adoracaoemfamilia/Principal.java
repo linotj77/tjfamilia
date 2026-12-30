@@ -4,7 +4,6 @@ import android.app.Activity;
 import android.content.ClipData;
 import android.content.Intent;
 import android.net.Uri;
-import android.os.Build;
 import android.os.Bundle;
 import android.view.View;
 import android.view.WindowManager;
@@ -208,15 +207,7 @@ public class Principal extends Activity {
         }
         /** Abre a tela do Android que conecta à TV. */
         @JavascriptInterface public void transmitir() {
-            runOnUiThread(new Runnable() { @Override public void run() {
-                Intent[] op = {
-                    new Intent("com.samsung.wfd.LAUNCH_WFD_PICKER_DLG"),
-                    new Intent("android.settings.CAST_SETTINGS"),
-                    new Intent("android.settings.WIFI_DISPLAY_SETTINGS")};
-                for (int i = "samsung".equalsIgnoreCase(Build.MANUFACTURER) ? 0 : 1; i < op.length; i++)
-                    try { startActivity(op[i]); return; } catch (Exception e) { /* tenta a próxima */ }
-                aviso("Abra a barra de atalhos do celular e toque em Transmitir ou Smart View.");
-            } });
+            runOnUiThread(new Runnable() { @Override public void run() { Transmitir.abrir(Principal.this); } });
         }
     }
 }

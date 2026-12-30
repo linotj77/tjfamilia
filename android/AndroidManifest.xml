@@ -1,5 +1,5 @@
 <?xml version="1.0" encoding="utf-8"?>
-<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.adoracaoemfamilia" android:versionCode="2" android:versionName="1.1">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android" package="br.adoracaoemfamilia" android:versionCode="3" android:versionName="1.2">
   <uses-sdk android:minSdkVersion="24" android:targetSdkVersion="34"/>
   <uses-feature android:name="android.hardware.touchscreen" android:required="false"/>
   <uses-feature android:name="android.software.leanback" android:required="false"/>
@@ -16,6 +16,14 @@
         <category android:name="android.intent.category.DEFAULT"/>
         <category android:name="android.intent.category.BROWSABLE"/>
         <data android:scheme="adoracaofamilia" android:host="respostas"/>
+      </intent-filter>
+    </activity>
+    <activity android:name=".Transmitir" android:exported="true" android:theme="@android:style/Theme.NoDisplay" android:excludeFromRecents="true" android:taskAffinity="">
+      <intent-filter>
+        <action android:name="android.intent.action.VIEW"/>
+        <category android:name="android.intent.category.DEFAULT"/>
+        <category android:name="android.intent.category.BROWSABLE"/>
+        <data android:scheme="adoracaofamilia" android:host="transmitir"/>
       </intent-filter>
     </activity>
     <provider android:name=".Envio" android:authorities="br.adoracaoemfamilia.envio" android:exported="false" android:grantUriPermissions="true"/>

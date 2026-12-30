@@ -6,8 +6,8 @@ const mix = a => { a = [...a]; for (let i = a.length; i > 1;) { const j = Math.r
 const clone = o => JSON.parse(JSON.stringify(o));
 const href = u => /^https:\/\//.test(u || '') ? esc(u) : '';
 const ico = t => `<span class="ic" style="background:${T[t].c}"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="${T[t].i}"/></svg></span>`;
-// Aba do estudo: ?estudo=1 divide os dados com o site; ?estudo=app recebe o projeto do aplicativo Android no próprio endereço.
-const ESTUDO = new URLSearchParams(location.search).get('estudo'), PRE = ESTUDO === 'app' ? 'af:est:' : 'af:', SITE = 'https://linotj77.github.io/tjfamilia/';
+// Aba do estudo: ?estudo=1 divide os dados com o site; ?estudo=app recebe o projeto do aplicativo Android no próprio endereço; ?estudo=tv é a tela que aparece na TV.
+const ESTUDO = new URLSearchParams(location.search).get('estudo'), PRE = ESTUDO === 'app' ? 'af:est:' : ESTUDO === 'tv' ? 'af:tv:' : 'af:', SITE = 'https://linotj77.github.io/tjfamilia/';
 const ls = { get(k, d) { try { return JSON.parse(localStorage.getItem(PRE + k)) ?? d; } catch { return d; } }, set(k, v) { try { localStorage.setItem(PRE + k, JSON.stringify(v)); return true; } catch { return false; } } };
 const hoje = () => { const d = new Date(); return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`; };
 const dataBR = s => /^\d{4}-\d\d-\d\d$/.test(s || '') ? s.split('-').reverse().join('/') : '';
@@ -19,7 +19,7 @@ const projetos = new Map(); const sujos = new Set();
 let familia = { nome: '', pessoas: [] }, aovivo = null;
 let resp = [], respDe = null, pararResp = null;
 let rota = { v: 'casa' }, passo = 0, abertas = new Set(), aba = 'branco', buscaMat = '', faixa = 'Todas', temaF = '', quantas = 24;
-let telaCheia = false, D = {}, G = {}, quemSou = ls.get('eu', ''), juntos = false, tv = false, relogio = null;
+let telaCheia = false, D = {}, G = {}, quemSou = ls.get('eu', ''), juntos = false, tv = ESTUDO === 'tv', conexao = null, relogio = null;
 let pronto; const conectado = new Promise(r => pronto = r);
 
 let tToast;
@@ -74,7 +74,7 @@ async function conectar() {
     ls.get('projetos', []).forEach(p => { if (!projetos.has(p.id)) projetos.set(p.id, p); });
     familia = ls.get('familia', familia);
     $('#aviso').textContent = 'Tudo fica salvo neste aparelho. Faça uma cópia de segurança de vez em quando.';
-    pronto(); tudo(); window.receberDoNavegador(); return;
+    pronto(); tudo(); window.receberDoNavegador(); if (ESTUDO === 'tv') telaDaTv(); return;
   }
   pronto();
   db.collection('projetos').onSnapshot(s => {
@@ -234,13 +234,14 @@ function exibir() {
   ouvirResp(p.id); passo = Math.max(0, Math.min(passo, p.s.length + 1)); const s = p.s[passo - 1], ult = passo > p.s.length;
   e.classList.toggle('tv', tv); e.style.setProperty('--f', s ? T[s.t].c : p.cor);
   let c;
-  if (!passo) c = `<p style="font-weight:700">Adoração em família${dataBR(p.data) ? ', ' + dataBR(p.data) : ''}</p><h1>${esc(p.tit)}</h1>${p.tema ? `<p class="per">${esc(p.tema)}</p>` : ''}${ESTUDO && !tv ? '<div><button class="pri" data-a="tv">Transmitir esta aba para a TV</button></div>' : ''}<div class="row">${p.s.map((x, i) => `<button data-a="vai" data-v="${i + 1}" style="background:#ffffffb8">${esc(x.tit)}</button>`).join('')}</div>`;
+  if (!passo) c = `<p style="font-weight:700">Adoração em família${dataBR(p.data) ? ', ' + dataBR(p.data) : ''}</p><h1>${esc(p.tit)}</h1>${p.tema ? `<p class="per">${esc(p.tema)}</p>` : ''}${ESTUDO && !tv ? `<div><button class="pri" data-a="tv">${conexao ? 'Parar transmissão' : 'Transmitir para a TV'}</button></div>` : ''}<div class="row">${p.s.map((x, i) => `<button data-a="vai" data-v="${i + 1}" style="background:#ffffffb8">${esc(x.tit)}</button>`).join('')}</div>`;
   else if (ult) c = `<h1>Até o próximo estudo!</h1>${ESTUDO === 'app' ? '<div><button class="pri" data-a="devolve">Guardar respostas e metas no aplicativo</button></div>' : ''}<div class="ops"><div class="cx" style="align-content:start"><h3>Participação de cada um</h3><div class="res" data-part="1"></div></div><div class="cx" style="align-content:start"><h3>Metas da semana</h3><div class="res" data-metas="1"></div></div></div>`;
   else c = `<div class="tag">${ico(s.t)}<span>${T[s.t].n}${+s.min ? `, ${+s.min} min` : ''}${nome(s.quem) ? `, com ${esc(nome(s.quem))}` : ''}</span></div><h2>${esc(s.tit)}</h2>${s.texto ? `<p style="max-width:60ch">${esc(s.texto)}</p>` : ''}${s.t !== 'quem' ? bibl(s) : ''}${lig(s, ROT[s.t] || 'Abrir link')}${gal(s)}${JOGO[s.t] ? JOGO[s.t]({ ...s, itens: s.itens || [] }) : ''}${pergs(s)}`;
-  e.innerHTML = `<div class="bar">${ESTUDO === 'app' ? '<button data-a="devolve">Guardar no aplicativo</button>' : ESTUDO ? '<button data-a="fechaaba">Fechar</button>' : `<a class="btn" href="#projetos">Sair</a><a class="btn" href="#montar-${esc(p.id)}">Editar</a>`}<button data-a="tv"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5h18v14h-7M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3"/></svg>Transmitir para a TV</button><button data-a="cheia">Tela cheia</button><button data-a="fimtv">Sair do modo TV</button>${local ? '' : `<button data-a="juntos" aria-pressed="${juntos}" title="Todos os aparelhos ficam na mesma etapa">Telas juntas</button>`}<div id="vez"></div></div><main id="palco">${c}</main><div id="pe"><button data-a="vai" data-v="${passo - 1}" ${passo ? '' : 'disabled'}>Voltar</button><div id="pts">${Array.from({ length: p.s.length + 2 }, (_, i) => `<button data-a="vai" data-v="${i}" class="${i <= passo ? 'v' : ''}" aria-label="Ir para a tela ${i + 1}" ${i === passo ? 'aria-current="step"' : ''}></button>`).join('')}</div><button data-a="vai" data-v="${passo + 1}" ${ult ? 'disabled' : ''}>${passo ? 'Avançar' : 'Começar'}</button></div>`;
+  e.innerHTML = `<div class="bar">${ESTUDO === 'app' ? '<button data-a="devolve">Guardar no aplicativo</button>' : ESTUDO ? '<button data-a="fechaaba">Fechar</button>' : `<a class="btn" href="#projetos">Sair</a><a class="btn" href="#montar-${esc(p.id)}">Editar</a>`}<button class="pri" data-a="tv"><svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M3 8V5h18v14h-7M3 12a7 7 0 0 1 7 7M3 16a3 3 0 0 1 3 3"/></svg>${conexao ? 'Parar transmissão' : 'Transmitir para a TV'}</button><button data-a="cheia">Tela cheia</button><button data-a="fimtv">Sair do modo TV</button>${local ? '' : `<button data-a="juntos" aria-pressed="${juntos}" title="Todos os aparelhos ficam na mesma etapa">Telas juntas</button>`}<div id="vez"></div></div><main id="palco">${c}</main><div id="pe"><button data-a="vai" data-v="${passo - 1}" ${passo ? '' : 'disabled'}>Voltar</button><div id="pts">${Array.from({ length: p.s.length + 2 }, (_, i) => `<button data-a="vai" data-v="${i}" class="${i <= passo ? 'v' : ''}" aria-label="Ir para a tela ${i + 1}" ${i === passo ? 'aria-current="step"' : ''}></button>`).join('')}</div><button data-a="vai" data-v="${passo + 1}" ${ult ? 'disabled' : ''}>${passo ? 'Avançar' : 'Começar'}</button></div>`;
   vez(); pintarResp();
 }
 function pintarResp() {
+  espelhar();
   if (rota.v !== 'exibir') return;
   const lin = (r, x) => `<div style="background:${esc(cor(r.p))}"><span>${nome(r.p) ? `<b>${esc(nome(r.p))}:</b> ` : ''}${esc(r.x)}</span>${x ? '' : `<button data-a="tiraresp" data-v="${esc(r.id)}" aria-label="Apagar resposta">✕</button>`}</div>`;
   $$('[data-res]').forEach(e => e.innerHTML = resp.filter(r => r.k === e.dataset.res).map(r => lin(r)).join(''));
@@ -330,7 +331,7 @@ async function abrirEstudo(id) {
   w?.focus(); w ? toast('Estudo aberto em outra aba', 'Exibir aqui', aqui) : aqui();
 }
 async function receberEstudo() {
-  if (ESTUDO !== 'app' || !location.hash.startsWith('#e=')) return;
+  if (!/^(app|tv)$/.test(ESTUDO) || !location.hash.startsWith('#e=')) return;
   try { const d = await abrir64(location.hash.slice(3)); if (!certo(d) || !d.projetos[0]) throw 0; projetos.clear(); familia = { nome: '', pessoas: [] }; await guardarDados({ ...d, midia: {} }); history.replaceState(null, '', '#exibir-' + d.projetos[0].id); }
   catch (e) { console.warn(e); }
 }
@@ -351,6 +352,44 @@ addEventListener('storage', e => {
   if (k === 'resp:' + respDe) { resp = ls.get(k, []); pintarResp(); }
   if (k === 'projetos') { const l = ls.get('projetos', []), v = new Set(l.map(p => p.id)); l.forEach(p => { if (!sujos.has(p.id)) projetos.set(p.id, p); }); [...projetos.keys()].forEach(i => { if (!v.has(i) && !sujos.has(i)) projetos.delete(i); }); casa(); if (livre && rota.v !== 'casa') mostrar(); }
 });
+/* ---------- TV: o estudo aparece nela e esta aba vira o controle ---------- */
+const pacoteDe = p => ({ app: 'adoracao-em-familia', v: 1, projetos: [p], familia, respostas: { [p.id]: resp } });
+async function mandar(o) { // cada mensagem tem limite de tamanho, então vai em partes
+  const c = conexao, t = JSON.stringify(o), n = uid(), q = Math.ceil(t.length / 16000);
+  for (let i = 0; i < q && c === conexao && c?.state === 'connected'; i++) { c.send(JSON.stringify({ n, i, q, t: t.slice(i * 16000, i * 16000 + 16000) })); if (i % 20 === 19) await new Promise(r => setTimeout(r, 30)); }
+}
+let tEsp; function espelhar() { if (!conexao) return; clearTimeout(tEsp); tEsp = setTimeout(() => mandar({ passo, G, resp, familia, quemSou }), 40); }
+async function mandarMidia() { for (const s of P()?.s || []) for (const m of s.midia || []) { const b = await assets?.ler(m.id); if (b && conexao) await mandar({ m: m.id, d: await paraTexto(b) }); } }
+async function buscarTv() {
+  const p = P(); toast('Procurando TVs…');
+  try {
+    const c = await new PresentationRequest([new URL('./?estudo=tv#e=' + await fechar64(pacoteDe(p)), location.href).href]).start();
+    conexao = c; const inicio = () => { espelhar(); toast('O estudo está na TV. Use esta aba como controle.'); };
+    const fim = () => { if (conexao !== c) return; conexao = null; if (rota.v === 'exibir') exibir(); toast('Transmissão encerrada'); };
+    c.onmessage = e => { if (e.data === 'pronto') { espelhar(); mandarMidia(); } }; c.onconnect = inicio; c.onclose = c.onterminate = fim;
+    if (c.state === 'connected') inicio(); exibir();
+  } catch (e) {
+    console.warn(e); toast(e.name === 'NotFoundError' ? 'Nenhuma TV encontrada neste Wi-Fi.' : e.name === 'NotAllowedError' || e.name === 'AbortError' ? 'Nenhuma TV foi escolhida.' : 'Este navegador não conseguiu buscar a TV.', 'Outras formas', guiaTv);
+  }
+}
+function guiaTv() {
+  const u = navigator.userAgent, d = /iPhone|iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(u) ? 'android' : 'pc';
+  $$('#dtv details').forEach(x => { x.open = x.dataset.d === d; x.hidden = x.dataset.d === 'cel' && local; }); if (!$('#dtv').open) $('#dtv').showModal();
+}
+const rolagem = () => { const m = document.documentElement; return m.scrollHeight - innerHeight; };
+let tRol; addEventListener('scroll', () => { if (conexao && !tRol) tRol = setTimeout(() => { tRol = 0; mandar({ y: scrollY / Math.max(1, rolagem()) }); }, 120); });
+for (const t of ['play', 'pause', 'seeked']) document.addEventListener(t, e => { const i = $$('#palco video').indexOf(e.target); if (!conexao || i < 0) return; e.target.muted = true; mandar({ v: i, p: e.target.paused, s: e.target.currentTime }); }, true);
+function telaDaTv() {
+  $('#exibir').classList.add('rec'); const partes = {}; let antes = '';
+  const chegou = async o => {
+    if (o.d) { const [c, b] = o.d.split(','), x = atob(b), u = Uint8Array.from(x, k => k.charCodeAt(0)); await assets?.guardar(o.m, new Blob([u], { type: c.slice(5).split(';')[0] })); exibir(); return; }
+    if ('y' in o) { scrollTo(0, o.y * rolagem()); return; }
+    if ('v' in o) { const v = $$('#palco video')[o.v]; if (!v) return; if (Math.abs(v.currentTime - o.s) > .7) v.currentTime = o.s; if (o.p) v.pause(); else v.play().catch(() => { v.muted = true; v.play().catch(() => {}); }); return; }
+    const k = JSON.stringify([o.passo, o.G, o.familia]), mudou = passo !== o.passo; ({ passo, G, resp, familia, quemSou } = o); if (k !== antes) { antes = k; exibir(); if (mudou) scrollTo(0, 0); } else { vez(); pintarResp(); }
+  };
+  const liga = c => { c.onmessage = e => { try { const { n, i, q, t } = JSON.parse(e.data), l = partes[n] ||= []; l[i] = t; if (l.filter(x => x != null).length === q) { delete partes[n]; chegou(JSON.parse(l.join(''))); } } catch (x) { console.warn(x); } }; const oi = () => c.send('pronto'); c.state === 'connected' ? oi() : c.onconnect = oi; };
+  navigator.presentation?.receiver?.connectionList.then(l => { l.connections.forEach(liga); l.onconnectionavailable = e => liga(e.connection); });
+}
 let pedidoInstalar = null;
 addEventListener('beforeinstallprompt', e => { e.preventDefault(); pedidoInstalar = e; });
 addEventListener('appinstalled', () => { $$('.sonavegador').forEach(x => x.hidden = true); toast('Aplicativo instalado'); });
@@ -397,8 +436,12 @@ const A = {
   vai(d) { vai(+d.v); },
   cheia() { if (NAT) { telaCheia = !telaCheia; NAT.telaCheia(telaCheia); return; } document.fullscreenElement ? document.exitFullscreen() : document.documentElement.requestFullscreen?.().catch(() => toast('Este aparelho não permite tela cheia aqui.')); },
   tv() {
-    const u = navigator.userAgent, d = /iPhone|iPad/.test(u) || (/Mac/.test(u) && navigator.maxTouchPoints > 1) ? 'ios' : /Android/.test(u) ? 'android' : 'pc';
-    $$('#dtv details').forEach(x => { x.open = x.dataset.d === d; x.hidden = x.dataset.d === 'cel' && local; }); $('#dtv').showModal();
+    const u = navigator.userAgent;
+    if (conexao) { conexao.terminate(); return; }
+    if (NAT) { NAT.transmitir(); toast('Escolha a TV na lista e volte para cá', 'Outras formas', guiaTv); return; }
+    if (/Android/.test(u) && ESTUDO === 'app') { location.href = 'adoracaofamilia://transmitir'; toast('Escolha a TV na lista e volte para cá', 'Outras formas', guiaTv); return; }
+    if (/Android|iPhone|iPad/.test(u) || !window.PresentationRequest) { guiaTv(); return; }
+    buscarTv();
   },
   fechaaba() { window.close(); setTimeout(() => location.replace('./'), 300); },
   async devolve() {
@@ -411,7 +454,7 @@ const A = {
   controle() { $('#dtv').close(); if (!juntos) A.juntos(); },
   fimtv() { tv = false; if (NAT) { telaCheia = false; NAT.telaCheia(false); } else if (document.fullscreenElement) document.exitFullscreen(); exibir(); },
   juntos() { juntos = !juntos; if (juntos) { transmitir(); toast('Agora todas as telas com este botão ligado mudam de etapa juntas'); } exibir(); },
-  eu(d) { quemSou = quemSou === d.v ? '' : d.v; ls.set('eu', quemSou); vez(); },
+  eu(d) { quemSou = quemSou === d.v ? '' : d.v; ls.set('eu', quemSou); vez(); espelhar(); },
   sorteio(d) { const p = sorteia(); quemSou = p.id; vez(); document.getElementById('s-' + d.v).textContent = 'Agora é a vez de ' + p.nome + '!'; },
   tiraresp(d) { tirarResp(d.v); },
   meta(d) { const s = P().s[passo - 1], x = s.itens.filter(Boolean)[d.n]; guardarResp(uid(), { k: d.v + '_meta', p: quemSou, x }); },
@@ -423,7 +466,7 @@ const A = {
   par(d) { const g = G[d.s], i = +d.n, it = P().s[passo - 1].itens.filter(x => x.a && x.b); if (g.sel && g.sel[0] !== d.l) { const [a, b] = d.l === 'a' ? [i, g.sel[1]] : [g.sel[1], i]; if (a === b || it[a].b === it[b].b) { g.ok.push(a); if (a !== b) g.b = g.b.map(x => x === a ? b : x === b ? a : x); } else toast('Ainda não. Tentem de novo!'); g.sel = null; } else g.sel = [d.l, i]; exibir(); },
   ord(d) { const g = G[d.v]; if (+d.n === g.n) { g.n++; exibir(); } else toast('Algo aconteceu antes disso. Tentem outra!'); },
   papeis(d) { const it = P().s[passo - 1].itens.filter(Boolean); let l = []; it.forEach((_, i) => { if (!l.length) l = mix(familia.pessoas); guardarResp(`${d.v}_papel_${i}`, { papel: 1, p: l.pop().id }); }); },
-  cron(d, b) { const g = G[d.v]; if (relogio) { pararCron(); b.textContent = 'Iniciar'; return; } if (!g.t) return; b.textContent = 'Pausar'; const fimT = Date.now() + g.t * 1000; relogio = setInterval(() => { g.t = Math.max(0, Math.round((fimT - Date.now()) / 1000)); const r = $('#rel'); if (r) r.textContent = g.t ? mmss(g.t) : 'Tempo!'; if (!g.t) { pararCron(); const c = $('[data-a=cron]'); if (c) c.textContent = 'Iniciar'; } }, 250); },
+  cron(d, b) { const g = G[d.v]; if (relogio) { pararCron(); b.textContent = 'Iniciar'; return; } if (!g.t) return; b.textContent = 'Pausar'; const fimT = Date.now() + g.t * 1000; relogio = setInterval(() => { g.t = Math.max(0, Math.round((fimT - Date.now()) / 1000)); const r = $('#rel'); if (r) r.textContent = g.t ? mmss(g.t) : 'Tempo!'; if (g.t !== g.v) { g.v = g.t; espelhar(); } if (!g.t) { pararCron(); const c = $('[data-a=cron]'); if (c) c.textContent = 'Iniciar'; } }, 250); },
   zeracron(d) { pararCron(); G[d.v].t = (+P().s[passo - 1].cron || 0) * 60; exibir(); }
 };
 document.addEventListener('click', e => { const b = e.target.closest('[data-a]'); if (b && !b.disabled) A[b.dataset.a]?.(b.dataset, b); });
@@ -444,7 +487,7 @@ document.addEventListener('input', e => {
 });
 document.addEventListener('change', e => {
   const t = e.target; if (t.classList.contains('arq')) enviar(t); if (t.id === 'traz' && t.files[0]) { importar(t.files[0]); t.value = ''; }
-  if (t.dataset.ck) G[t.dataset.ck].c[t.dataset.n] = t.checked;
+  if (t.dataset.ck) { G[t.dataset.ck].c[t.dataset.n] = t.checked; espelhar(); }
   if (t.dataset.papel) t.value ? guardarResp(t.dataset.papel, { papel: 1, p: t.value }) : tirarResp(t.dataset.papel);
 });
 document.addEventListener('submit', async e => {
