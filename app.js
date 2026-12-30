@@ -365,16 +365,16 @@ async function mandar(o) { // cada mensagem tem limite de tamanho, então vai em
 let tEsp; function espelhar() { if (!conexao) return; clearTimeout(tEsp); tEsp = setTimeout(() => mandar({ passo, G, resp, familia, quemSou }), 40); }
 async function mandarMidia() { for (const s of P()?.s || []) for (const m of s.midia || []) { const b = await assets?.ler(m.id); if (b && conexao) await mandar({ m: m.id, d: await paraTexto(b) }); } }
 // Google Cast: funciona no Chrome do Android e do computador quando há um código em cast.js
-const CANAL = 'urn:x-cast:br.adoracaoemfamilia'; let castOk = false;
+let tentou = false; const CANAL = 'urn:x-cast:br.adoracaoemfamilia'; let castOk = null; // null: ainda carregando
 if (window.CAST_ID && !NAT && ESTUDO !== 'tv') {
   window.__onGCastApiAvailable = ok => {
-    if (!ok) return; const x = cast.framework.CastContext.getInstance();
+    castOk = false; if (!ok) return; const x = cast.framework.CastContext.getInstance();
     x.setOptions({ receiverApplicationId: window.CAST_ID, autoJoinPolicy: chrome.cast.AutoJoinPolicy.PAGE_SCOPED });
     x.addEventListener(cast.framework.CastContextEventType.SESSION_STATE_CHANGED, e => { if (e.sessionState === 'SESSION_ENDED' && conexao?.cast) { conexao.state = 'closed'; conexao = null; if (rota.v === 'exibir') exibir(); toast('Transmissão encerrada'); } });
     castOk = true;
   };
-  const s = document.createElement('script'); s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; document.head.append(s);
-}
+  const s = document.createElement('script'); s.src = 'https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1'; s.onerror = () => { castOk = false; }; document.head.append(s);
+} else castOk = false;
 async function buscarCast() {
   const x = cast.framework.CastContext.getInstance();
   try {
@@ -496,6 +496,7 @@ const A = {
     if (conexao) { conexao.terminate(); return; }
     if (NAT) { procurar(); return; }
     if (castOk) { buscarCast(); return; }
+    if (castOk === null && !tentou) { tentou = true; toast('Preparando a transmissão. Toque de novo em 5 segundos.'); return; }
     if (/Android/.test(u) && ESTUDO === 'app') { location.href = 'adoracaofamilia://tv#' + rota.id; toast('A lista de TVs abre no aplicativo', 'Outras formas', guiaTv); return; }
     if (/Android|iPhone|iPad/.test(u) || !window.PresentationRequest) { guiaTv(); return; }
     buscarTv();

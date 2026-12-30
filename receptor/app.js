@@ -925,10 +925,12 @@ var _a, _b, _c;
       if (b && conexao) await mandar({ m: m.id, d: await paraTexto(b) });
     }
   }
+  let tentou = false;
   const CANAL = "urn:x-cast:br.adoracaoemfamilia";
-  let castOk = false;
+  let castOk = null;
   if (window.CAST_ID && !NAT && ESTUDO !== "tv") {
     window.__onGCastApiAvailable = (ok) => {
+      castOk = false;
       if (!ok) return;
       const x = cast.framework.CastContext.getInstance();
       x.setOptions({ receiverApplicationId: window.CAST_ID, autoJoinPolicy: chrome.cast.AutoJoinPolicy.PAGE_SCOPED });
@@ -944,8 +946,11 @@ var _a, _b, _c;
     };
     const s = document.createElement("script");
     s.src = "https://www.gstatic.com/cv/js/sender/v1/cast_sender.js?loadCastFramework=1";
+    s.onerror = () => {
+      castOk = false;
+    };
     document.head.append(s);
-  }
+  } else castOk = false;
   async function buscarCast() {
     const x = cast.framework.CastContext.getInstance();
     try {
@@ -1237,6 +1242,11 @@ var _a, _b, _c;
       }
       if (castOk) {
         buscarCast();
+        return;
+      }
+      if (castOk === null && !tentou) {
+        tentou = true;
+        toast2("Preparando a transmissão. Toque de novo em 5 segundos.");
         return;
       }
       if (/Android/.test(u) && ESTUDO === "app") {
